@@ -42,6 +42,6 @@ lto = "thin"
 codegen-units = 4
 
 [lints.cargo]
-# Stage 1 declares the dependencies of later stages up front (adw, zbus, image…).
-# Remove this once every stage has landed.
+# Some dependencies (adw, zbus, image…) are declared before the code that uses them.
+# Remove this once they are all in use.
 unused_dependencies = "allow"

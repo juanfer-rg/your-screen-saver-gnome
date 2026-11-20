@@ -62,10 +62,14 @@ pot:
 	xgettext -j --from-code=UTF-8 -L C -k -kgettext -kngettext:1,2 -kpgettext:1c,2 \
 		--add-comments=Translators -o $(POT) $(filter %.rs,$(POTFILES))
 
-## Merge the template into every po/<lang>.po.
+## Merge the template into every po/<lang>.po (creating the ones listed in LINGUAS that are missing).
 po: pot
 	@for lang in $(LINGUAS); do \
-		echo "msgmerge $$lang"; msgmerge -q -U --backup=none po/$$lang.po $(POT); done
+		if [ -f po/$$lang.po ]; then \
+			echo "msgmerge $$lang"; msgmerge -q -U --backup=none po/$$lang.po $(POT); \
+		else \
+			echo "msginit $$lang"; msginit --no-translator -l $$lang -i $(POT) -o po/$$lang.po; \
+		fi; done
 
 ## Compile translations into target/locale/<lang>/LC_MESSAGES/yourscreensaver.mo.
 mo:

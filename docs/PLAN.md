@@ -1,120 +1,128 @@
-# YourScreenSaver — salvapantallas de fotos estilo macOS para GNOME, escrito en Rust
+# YourScreenSaver: a macOS-style photo screensaver for GNOME, written in Rust
 
-## Contexto
-GNOME (Ubuntu 24.04 = GNOME 46, Ubuntu 26.04 = GNOME 50, Fedora 40–44 = GNOME 46–50, todos Wayland) no tiene salvapantallas: solo apaga y bloquea. El usuario quiere uno con las opciones de macOS, escrito en **Rust**, distribuido como **.deb y .rpm**.
+## Context
+GNOME (Ubuntu 24.04 = GNOME 46, Ubuntu 26.04 = GNOME 50, Fedora 40–44 = GNOME 46–50, all on Wayland) has no screensaver: it only blanks and locks the screen. The goal is a screensaver with the macOS options, written in **Rust** and distributed as **.deb and .rpm**.
 
-Requisitos:
-- Fuente: **carpeta** (con o sin subcarpetas, **sin límite**) **o fotos individuales** (máx. **100**).
-- Estilos: Clásico, Ken Burns, Flotante, Reflejos, Muro de fotos, Mosaico, Impresiones vintage, Paneles deslizantes y **Fotos (Windows 11)** (fundido + paneo/zoom suave, velocidad Lenta/Media/Rápida).
-- Opciones: iniciar tras N min, orden aleatorio, velocidad, vista previa, **mostrar reloj**, **pedir contraseña al salir**.
-- UI español + inglés (gettext).
+Requirements:
+- Source: a **folder** (with or without subfolders, **no limit**) **or individual photos** (at most **100**).
+- Styles: Classic, Ken Burns, Floating, Reflections, Photo Wall, Shifting Tiles, Vintage Prints, Sliding Panels and **Photos (Windows 11)** (crossfade plus a gentle pan/zoom, Slow/Medium/Fast speed).
+- Options: start after N minutes, shuffle, speed, preview, **show clock**, **require password on exit**.
+- English and Spanish UI (gettext).
 
-Directorio vacío: `/mnt/XFiles/Projects/YourScreenSaver`. App ID: `io.github.juanfer_rg.YourScreenSaver`.
+Directory: `/mnt/XFiles/Projects/YourScreenSaver`. App ID: `io.github.juanfer_rg.YourScreenSaver`.
 
-## Arquitectura recomendada: app Rust + extensión auxiliar mínima
-- **Todo en Rust** (un binario `yourscreensaver`): demonio de inactividad, carga/decodificación de fotos, render y animaciones, preferencias.
-- **Extensión auxiliar JS (~100 líneas)** `yourscreensaver-helper@juanfer-rg.github.io`: solo detecta la ventana del salvapantallas (por app_id) y la pone **encima de todo con foco** (`make_above()` + `Main.activateWindow`). Motivo: en Wayland, Mutter bloquea el robo de foco; una ventana abierta por un demonio sin interacción queda **debajo de la ventana activa**. Superficie de API mínima → riesgo bajo entre GNOME 46–50.
-- Sin la extensión la app funciona en modo "mejor esfuerzo" y prefs avisa que el auxiliar no está activo.
+## Architecture: Rust app plus a minimal helper extension
+- **Everything in Rust** (one `yourscreensaver` binary): idle daemon, photo loading and decoding, rendering and animation, preferences.
+- **JS helper extension (~100 lines)** `yourscreensaver-helper@juanfer-rg.github.io`: it only finds the screensaver window (by app_id) and puts it **on top of everything with focus** (`make_above()` + `Main.activateWindow`). Reason: on Wayland, Mutter blocks focus stealing, so a window opened by a daemon without user interaction ends up **below the active window**. The API surface is minimal, so the risk across GNOME 46–50 is low.
+- Without the extension the app runs in "best effort" mode, and the preferences warn that the helper is not active.
 
-### Tecnologías
-| Capa | Tecnología | Motivo |
+### Technologies
+| Layer | Technology | Why |
 |---|---|---|
-| UI + render | **gtk4-rs + libadwaita-rs** (features `v4_14` / `v1_5` → compila y corre en Ubuntu 24.04) | Render por GPU con GSK (GL/Vulkan), HiDPI, multimonitor, aspecto nativo |
-| Animaciones | Widget propio `SaverCanvas` con `snapshot()` + `add_tick_callback` (reloj de frames) | Transformaciones GPU: `gsk::Transform` (translate/scale/rotate/`perspective`+`rotate_3d` para volteos), opacidad, `append_outset_shadow`, `push_mask` con degradado para Reflejos. Sin relayout |
-| Decodificación | **image** (+ zune-jpeg) en pool **rayon**, redimensionado SIMD con **fast_image_resize** al tamaño del monitor → `gdk::MemoryTexture` | Multinúcleo, más rápido que gdk-pixbuf; textura ya escalada → poca RAM/VRAM. Precarga de las 2 siguientes. Orientación EXIF con **kamadak-exif**. HEIC opcional con libheif-rs (feature) |
-| Escaneo de carpetas | **jwalk** (paralelo) en hilo aparte, entrega rutas por canal | Carpetas enormes sin bloquear; el pase empieza con las primeras fotos encontradas |
+| UI + rendering | **gtk4-rs + libadwaita-rs** (features `v4_14` / `v1_5`, so it builds and runs on Ubuntu 24.04) | GPU rendering through GSK (GL/Vulkan), HiDPI, multi-monitor, native look |
+| Animation | Custom `SaverCanvas` widget with `snapshot()` + `add_tick_callback` (frame clock) | GPU transforms: `gsk::Transform` (translate/scale/rotate/`perspective`+`rotate_3d` for flips), opacity, `append_outset_shadow`, `push_mask` with a gradient for Reflections. No relayout |
+| Decoding | **image** (+ zune-jpeg) on a **rayon** pool, SIMD resizing with **fast_image_resize** to the monitor size → `gdk::MemoryTexture` | Multi-core and faster than gdk-pixbuf; pre-scaled textures keep RAM/VRAM low. Preloads the next 2. EXIF orientation with **kamadak-exif**. Optional HEIC through libheif-rs (feature) |
+| Folder scanning | **jwalk** (parallel) on a separate thread, streaming paths through a channel | Huge folders without blocking; the slideshow starts with the first photos found |
 | D-Bus | **zbus** (async) | `org.gnome.Mutter.IdleMonitor` (AddIdleWatch / AddUserActiveWatch / WatchFired), `org.gnome.SessionManager.IsInhibited(8)` (videos), `org.gnome.ScreenSaver.Lock` + `ActiveChanged` |
-| Teclado | `gdk::Toplevel::inhibit_system_shortcuts()` | Bloquea Super/Alt+Tab (GNOME pide permiso una sola vez) |
-| Configuración | **GSettings** (gio-rs) con schema propio | Cambios en vivo entre prefs y demonio |
-| Inicio | Unidad **systemd --user** (`graphical-session.target`) + `.desktop` de autostart como respaldo | Arranque/reinicio automático |
+| Keyboard | `gdk::Toplevel::inhibit_system_shortcuts()` | Blocks Super/Alt+Tab (GNOME asks for permission once) |
+| Settings | **GSettings** (gio-rs) with its own schema | Live changes between the preferences and the daemon |
+| Startup | **systemd --user** unit (`graphical-session.target`) + autostart `.desktop` as a fallback | Automatic start and restart |
 | i18n | **gettext-rs**, `po/es.po`, `po/en.po` | |
-| Paquetes | **cargo-deb** (.deb) y **cargo-generate-rpm** (.rpm); instala binario, schema, .desktop, servicio, iconos, traducciones y la extensión en `/usr/share/gnome-shell/extensions/` | |
+| Packages | **cargo-deb** (.deb) and **cargo-generate-rpm** (.rpm); installs the binary, schema, .desktop, service, icons, translations and the extension in `/usr/share/gnome-shell/extensions/` | |
 
-Rendimiento esperado: CPU ~0 en espera (solo señales D-Bus, sin sondeo); 60 fps en todos los estilos; memoria ≈ base GTK + texturas vivas (una foto 4K RGBA ≈ 33 MB, se mantienen ≤3 por monitor; Muro/Mosaico usan miniaturas pequeñas).
+Expected performance: ~0 CPU while waiting (D-Bus signals only, no polling); 60 fps in every style; memory ≈ GTK baseline + live textures (a 4K RGBA photo ≈ 33 MB, at most 3 kept per monitor; Photo Wall and Shifting Tiles use small thumbnails).
 
-## Estructura
+## Layout
 ```
 Cargo.toml                 deps + [package.metadata.deb] + [package.metadata.generate-rpm]
-src/main.rs                CLI: `daemon` | `preview` | `prefs` (default prefs)
-src/daemon.rs              zbus: idle watch, inhibidores, lock, ciclo start/stop
-src/settings.rs            wrapper tipado de GSettings
-src/source.rs              PhotoSource: carpeta (recursiva sí/no, sin tope) | archivos (≤100), filtro extensiones, shuffle
-src/loader.rs              decodificación rayon + resize + EXIF → MemoryTexture, caché LRU pequeña
-src/saver/window.rs        una gtk::Window por gdk::Monitor (`fullscreen_on_monitor`), cursor oculto, salida por tecla/clic/scroll/movimiento > umbral
-src/saver/canvas.rs        SaverCanvas (snapshot + tick), easing propio
-src/saver/clock.rs         reloj superpuesto (pango), 12/24h
-src/styles/mod.rs          trait Style { fn advance(&mut self, t, &mut Scene); fn on_photo(...) } + registro
+src/main.rs                CLI: `daemon` | `preview` | `prefs` (prefs by default)
+src/daemon.rs              zbus: idle watch, inhibitors, lock, start/stop cycle
+src/settings.rs            typed GSettings wrapper
+src/source.rs              PhotoSource: folder (recursive or not, no limit) | files (≤100), extension filter, shuffle
+src/loader.rs              rayon decoding + resize + EXIF → MemoryTexture, small LRU cache
+src/saver/window.rs        one gtk::Window per gdk::Monitor (`fullscreen_on_monitor`), hidden cursor, exit on key/click/scroll/movement above a threshold
+src/saver/canvas.rs        SaverCanvas (snapshot + tick), custom easing
+src/saver/clock.rs         clock overlay (pango), 12/24h
+src/styles/mod.rs          trait Style { fn advance(&mut self, t, &mut Scene); fn on_photo(...) } + registry
 src/styles/{classic,ken_burns,windows_photos,floating,reflections,photo_wall,shifting_tiles,vintage_prints,sliding_panels}.rs
-src/prefs/                 ventana Adw: páginas Fuente / Estilo / General
-data/io.github.juanfer_rg.YourScreenSaver.gschema.xml, .desktop, .service, iconos
+src/prefs/                 Adw window: Source / Style / General pages
+data/io.github.juanfer_rg.YourScreenSaver.gschema.xml, .desktop, .service, icons
 helper-extension/          metadata.json (shell-version 46–50), extension.js
 po/                        es.po, en.po, POTFILES
 Makefile                   build, run, test, lint (clippy+fmt), install-dev, deb, rpm, logs
-tests/source.rs            tempdir: recursivo sí/no, filtros, tope 100 en archivos, sin tope en carpeta
+tests/source.rs            tempdir: recursive or not, filters, 100 cap in files mode, no cap in folder mode
 ```
 
-## Etapas (cada una en su propio chat hijo)
-La carpeta no es repo git: la Etapa 1 hace `git init` + commit inicial, así cada chat hijo trabaja en su **propio worktree/rama** y no se pisan archivos. Al terminar cada etapa reviso su diff, la pruebo y (con tu OK) la fusiono en `main` antes de abrir las que dependen de ella.
+## Stages (each one in its own child session)
+The folder was not a git repository: Stage 1 runs `git init` and makes the first commit, so every child session works in its **own worktree/branch** and they do not overwrite each other's files. When a stage is done its diff is reviewed and tested, and (with the user's OK) merged into `main` before the stages that depend on it start.
 
 ```
-Etapa 1 ──┬─> Etapa 2 ──┬─> Etapa 3 ──┐
-          │             └─> Etapa 5 ──┼─> Etapa 6
-          └─> Etapa 4 ────────────────┘
+Stage 1 ──┬─> Stage 2 ──┬─> Stage 3 ──┐
+          │             └─> Stage 5 ──┼─> Stage 6
+          └─> Stage 4 ────────────────┘
 ```
-(2 y 4 corren en paralelo; luego 3 y 5 en paralelo.)
+(2 and 4 run in parallel; then 3 and 5 in parallel.)
 
-### Etapa 1 — Base del proyecto
-`git init`, `Cargo.toml` (gtk4 `v4_14`, libadwaita `v1_5`, zbus, image, rayon, fast_image_resize, jwalk, kamadak-exif, gettext-rs), `src/main.rs` con subcomandos `daemon|preview|prefs` vacíos, `src/settings.rs`, schema GSettings completo, `src/source.rs` + `tests/source.rs`, esqueleto i18n (`po/`), `Makefile` (build/run/test/lint/install-dev), `.gitignore`, README inicial.
-**Listo cuando:** `cargo build`, `cargo test`, `cargo clippy -D warnings` y `glib-compile-schemas --strict data/` pasan; tests cubren recursivo sí/no, filtros, tope 100 en archivos, sin tope en carpeta.
+### Stage 1: Project base
+`git init`, `Cargo.toml` (gtk4 `v4_14`, libadwaita `v1_5`, zbus, image, rayon, fast_image_resize, jwalk, kamadak-exif, gettext-rs), `src/main.rs` with empty `daemon|preview|prefs` subcommands, `src/settings.rs`, the full GSettings schema, `src/source.rs` + `tests/source.rs`, i18n skeleton (`po/`), `Makefile` (build/run/test/lint/install-dev), `.gitignore`, initial README.
+**Done when:** `cargo build`, `cargo test`, `cargo clippy -D warnings` and `glib-compile-schemas --strict data/` pass; the tests cover recursive or not, filters, the 100 cap in files mode and no cap in folder mode.
 
-### Etapa 2 — Motor del salvapantallas + estilos base
-`src/loader.rs` (rayon + resize + EXIF + caché), `src/saver/{window,canvas,clock}.rs`, `src/styles/mod.rs` (trait `Style` + registro), estilos **Clásico, Ken Burns, Fotos (Windows 11)**, reloj, salida por entrada, multimonitor, `yourscreensaver preview [--style X]`.
-**Listo cuando:** `cargo run -- preview` muestra las fotos configuradas a pantalla completa en todos los monitores, fluido, con reloj, y sale con tecla/ratón; con 0 fotos muestra negro + reloj.
+### Stage 2: Screensaver engine + base styles
+`src/loader.rs` (rayon + resize + EXIF + cache), `src/saver/{window,canvas,clock}.rs`, `src/styles/mod.rs` (`Style` trait + registry), the **Classic, Ken Burns and Photos (Windows 11)** styles, clock, exit on input, multi-monitor, `yourscreensaver preview [--style X]`.
+**Done when:** `cargo run -- preview` shows the configured photos full screen on every monitor, smoothly, with the clock, and exits on key/mouse input; with 0 photos it shows black + clock.
 
-### Etapa 3 — Estilos avanzados (tras 2)
-`src/styles/{floating,reflections,photo_wall,shifting_tiles,vintage_prints,sliding_panels}.rs` sobre el trait de la Etapa 2; miniaturas pequeñas para Muro/Mosaico.
-**Listo cuando:** `preview --style <cada uno>` funciona fluido y sin crecer la memoria tras varios minutos; un estilo que falla cae a Clásico.
+### Stage 3: Advanced styles (after 2)
+`src/styles/{floating,reflections,photo_wall,shifting_tiles,vintage_prints,sliding_panels}.rs` on top of the Stage 2 trait; small thumbnails for Photo Wall and Shifting Tiles.
+**Done when:** `preview --style <each one>` runs smoothly without memory growth after several minutes; a failing style falls back to Classic.
 
-### Etapa 4 — Preferencias (en paralelo con 2)
-`src/prefs/` Adw: páginas Fuente (carpeta/subcarpetas/fotos individuales ≤100 con miniaturas, contador, Toast), Estilo (lista, aleatorio, velocidad, botón Vista previa que lanza `preview`), General (minutos, reloj, contraseña+gracia, aviso de `idle-delay` de GNOME, aviso/botón de extensión), `.desktop` + icono.
-**Listo cuando:** `cargo run -- prefs` guarda todo en GSettings (verificable con `gsettings list-recursively`) y no deja pasar de 100 fotos.
+### Stage 4: Preferences (in parallel with 2)
+`src/prefs/` with Adw: Source page (folder/subfolders/individual photos ≤100 with thumbnails, counter, Toast), Style page (list, shuffle, speed, Preview button that launches `preview`), General page (minutes, clock, password + grace period, warning about GNOME's `idle-delay`, extension warning/button), `.desktop` + icon.
+**Done when:** `cargo run -- prefs` saves everything to GSettings (verifiable with `gsettings list-recursively`) and never allows more than 100 photos.
 
-### Etapa 5 — Demonio + integración GNOME (tras 2)
-`src/daemon.rs` con zbus: IdleMonitor (AddIdleWatch/AddUserActiveWatch), `SessionManager.IsInhibited(8)`, `ScreenSaver.Lock`/`ActiveChanged`, `inhibit_system_shortcuts`, recarga al cambiar `idle-minutes`; `data/yourscreensaver.service` (systemd --user); `helper-extension/` (make_above + activar ventana por app_id, shell-version 46–50); activación de la extensión vía `org.gnome.Shell.Extensions.EnableExtension`.
-**Listo cuando:** con `idle-minutes=1` arranca solo, aparece encima de una ventana activa, no arranca con video a pantalla completa y bloquea al salir si está configurado.
+### Stage 5: Daemon + GNOME integration (after 2)
+`src/daemon.rs` with zbus: IdleMonitor (AddIdleWatch/AddUserActiveWatch), `SessionManager.IsInhibited(8)`, `ScreenSaver.Lock`/`ActiveChanged`, `inhibit_system_shortcuts`, reload when `idle-minutes` changes; `data/yourscreensaver.service` (systemd --user); `helper-extension/` (make_above + activate the window by app_id, shell-version 46–50); enabling the extension through `org.gnome.Shell.Extensions.EnableExtension`.
+**Done when:** with `idle-minutes=1` it starts on its own, appears above an active window, does not start during a full-screen video, and locks on exit when configured.
 
-### Etapa 6 — Empaquetado y cierre (tras todas)
-Metadatos `cargo-deb` y `cargo-generate-rpm` (binario, schema, .desktop, servicio, iconos, traducciones, extensión en `/usr/share/gnome-shell/extensions/`), `postinst`/`postrm` (schemas, `systemctl --global enable`), traducciones es/en completas, README con instalación/desinstalación y notas para 24.04/Fedora, `make deb` / `make rpm`.
-**Listo cuando:** el .deb se instala aquí (26.04), tras re-login el servicio corre y la extensión se activa al abrir la app; desinstalar limpia todo.
+### Stage 6: Packaging and wrap-up (after all)
+`cargo-deb` and `cargo-generate-rpm` metadata (binary, schema, .desktop, service, icons, translations, extension in `/usr/share/gnome-shell/extensions/`), `postinst`/`postrm` (schemas, `systemctl --global enable`), complete es/en translations, README with installation/uninstallation and notes for 24.04/Fedora, `make deb` / `make rpm`.
+**Done when:** the .deb installs here (26.04), after logging back in the service runs and the extension is enabled when the app is opened; uninstalling cleans everything up.
 
-## Comportamiento
-1. Demonio: `AddIdleWatch(idle-minutes*60000)` → al dispararse, si no hay inhibidor ni sesión bloqueada, abre ventanas del salvapantallas.
-2. Ventanas: una por monitor, `inhibit_system_shortcuts`, la extensión las sube y enfoca. El escaneo de la fuente empieza y el estilo arranca con la primera foto (sin fotos: negro + reloj).
-3. Salida por cualquier entrada → fundido y cierre. Si `require-password` y pasó la gracia → `org.gnome.ScreenSaver.Lock`.
-4. Si GNOME bloquea/apaga pantalla (`ActiveChanged=true`) se cierran las ventanas y se liberan texturas.
-5. Vista previa: `yourscreensaver preview` (botón en prefs) usa el estilo seleccionado.
+## Behavior
+1. Daemon: `AddIdleWatch(idle-minutes*60000)` → when it fires, if there is no inhibitor and the session is not locked, open the screensaver windows.
+2. Windows: one per monitor, `inhibit_system_shortcuts`, the extension raises and focuses them. Scanning the source starts and the style begins with the first photo (no photos: black + clock).
+3. Any input → fade out and close. If `require-password` is set and the grace period has passed → `org.gnome.ScreenSaver.Lock`.
+4. If GNOME locks or blanks the screen (`ActiveChanged=true`), the windows close and the textures are freed.
+5. Preview: `yourscreensaver preview` (button in the preferences) uses the selected style.
 
 ## GSettings
-`source-mode` (folder|files), `folder-path`, `recursive`, `files` (as, ≤100), `style`, `shuffle`, `speed` (slow|medium|fast), `idle-minutes` (1–60, 0=nunca), `show-clock`, `clock-24h`, `require-password`, `password-grace-seconds`.
+`source-mode` (folder|files), `folder-path`, `recursive`, `files` (as, ≤100), `style`, `shuffle`, `speed` (slow|medium|fast), `idle-minutes` (1–60, 0 = never), `show-clock`, `clock-24h`, `require-password`, `password-grace-seconds`.
 
-## Preferencias (Adw)
-- **Fuente**: ComboRow Carpeta/Fotos individuales; `gtk::FileDialog::select_folder`; SwitchRow "Incluir subcarpetas"; `open_multiple` con filtro de imágenes, lista con miniaturas, contador "N/100", quitar una/todas, Toast al recortar a 100.
-- **Estilo**: lista de estilos con descripción, aleatorio, velocidad, botón Vista previa.
-- **General**: iniciar tras N min, reloj + formato, contraseña + gracia; avisos si `org.gnome.desktop.session idle-delay` < tiempo del salvapantallas o si la extensión auxiliar no está activa (con botón para activarla).
+## Preferences (Adw)
+- **Source**: ComboRow Folder/Individual photos; `gtk::FileDialog::select_folder`; SwitchRow "Include subfolders"; `open_multiple` with an image filter, list with thumbnails, "N/100" counter, remove one/all, Toast when truncating to 100.
+- **Style**: list of styles with descriptions, shuffle, speed, Preview button.
+- **General**: start after N minutes, clock + format, password + grace period; warnings if `org.gnome.desktop.session idle-delay` is shorter than the screensaver delay or if the helper extension is not active (with a button to enable it).
 
-## Experiencia de instalación (un solo paquete)
-1. El usuario instala **un único** `.deb` / `.rpm` (App Center/Software con doble clic, o `apt install ./…deb` / `dnf install ./…rpm`). El paquete trae app + extensión auxiliar.
-2. `postinst` habilita el servicio de usuario globalmente (`systemctl --global enable yourscreensaver.service`) y compila schemas.
-3. Cerrar y abrir sesión **una vez** (GNOME en Wayland solo detecta extensiones nuevas al iniciar sesión).
-4. Al abrir "YourScreenSaver" por primera vez, la app activa la extensión vía D-Bus `org.gnome.Shell.Extensions.EnableExtension` (sin ir a la app Extensiones) y muestra el asistente para elegir fotos. Si el usuario la desactiva después, prefs muestra un aviso con botón "Activar".
-5. Desinstalar el paquete quita app, servicio y extensión.
+## Installation experience (a single package)
+1. The user installs **one** `.deb` / `.rpm` (App Center/Software with a double click, or `apt install ./…deb` / `dnf install ./…rpm`). The package contains the app and the helper extension.
+2. `postinst` enables the user service globally (`systemctl --global enable yourscreensaver.service`) and compiles the schemas.
+3. Log out and back in **once** (GNOME on Wayland only detects new extensions at login).
+4. The first time "YourScreenSaver" is opened, the app enables the extension through D-Bus `org.gnome.Shell.Extensions.EnableExtension` (no need to open the Extensions app) and shows the assistant to pick photos. If the user disables it later, the preferences show a warning with an "Enable" button.
+5. Uninstalling the package removes the app, the service and the extension.
 
-## Requisitos de compilación
-Rust estable vía rustup (el rustc de Ubuntu 24.04 es antiguo), `libgtk-4-dev`, `libadwaita-1-dev`, `gettext`. Para que el .deb funcione en 24.04 y 26.04, compilar contra GTK 4.14/Adw 1.5 (features) — idealmente en contenedor ubuntu:24.04 y fedora para el .rpm (se pedirá permiso para instalar herramientas).
+## Build requirements
+Stable Rust through rustup (Ubuntu 24.04's rustc is old), `libgtk-4-dev`, `libadwaita-1-dev`, `gettext`. For the .deb to work on both 24.04 and 26.04, build against GTK 4.14/Adw 1.5 (features), ideally in an ubuntu:24.04 container, and in a fedora container for the .rpm (permission will be requested to install tools).
 
-## Verificación
-1. `cargo fmt --check`, `cargo clippy -- -D warnings`, `cargo test` (fuente de fotos).
+## Verification
+1. `cargo fmt --check`, `cargo clippy -- -D warnings`, `cargo test` (photo source).
 2. `glib-compile-schemas --strict data/`.
-3. `make install-dev` (schema en `~/.local/share/glib-2.0/schemas`, extensión symlinkeada), `cargo run -- prefs`: elegir carpeta y fotos (probar tope 100), `cargo run -- preview` con cada estilo; verificar reloj, multimonitor, salida, fps fluidos.
-4. `cargo run -- daemon` con `idle-minutes=1`: arranca solo tras inactividad, no arranca con video a pantalla completa, aparece encima de una ventana activa (con extensión) y bloquea al salir si está configurado.
-5. `make deb` / `make rpm`; instalar el .deb localmente (Ubuntu 26.04) y comprobar servicio systemd. Ubuntu 24.04 y Fedora no se pueden probar aquí: se documenta en README.
+3. `make install-dev` (schema in `~/.local/share/glib-2.0/schemas`, extension symlinked), `cargo run -- prefs`: pick a folder and photos (test the 100 cap), `cargo run -- preview` with every style; check the clock, multi-monitor, exit, smooth fps.
+4. `cargo run -- daemon` with `idle-minutes=1`: starts on its own after inactivity, does not start during a full-screen video, appears above an active window (with the extension) and locks on exit when configured.
+5. `make deb` / `make rpm`; install the .deb locally (Ubuntu 26.04) and check the systemd service. Ubuntu 24.04 and Fedora cannot be tested here: documented in the README.
+
+## Implementation notes (Stage 1)
+- `image` is built with decoders only (jpeg, png, webp, gif, bmp, tiff, rayon); the default AVIF encoder (rav1e) is left out. HEIC/AVIF pass the extension filter but still need a decoder (Stage 2).
+- Folder shuffle is done in batches while scanning (16, then 256, flushed after 250 ms); the player should pick randomly among the photos received so far. Without shuffle, folder entries are sorted by name.
+- Files mode drops missing files, unsupported extensions and duplicates first, then caps at 100.
+- `[lints.cargo] unused_dependencies = "allow"` in Cargo.toml until every declared dependency is used (remove in Stage 6).
+- xgettext 0.23 has no Rust parser: `make pot` reads `.rs` files as C.
+- Schema defaults chosen: `recursive=true`, `shuffle=true`, `speed=medium`, `idle-minutes=5`, `show-clock=false`, `clock-24h=true`, `require-password=false`, `password-grace-seconds=5` (0–3600), `folder-path=''` (= the Pictures folder).

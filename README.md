@@ -1,80 +1,107 @@
 # YourScreenSaver
 
-Salvapantallas de fotos al estilo de macOS para GNOME (Wayland), escrito en Rust con
-gtk4-rs y libadwaita. Pensado para Ubuntu 24.04 (GNOME 46), Ubuntu 26.04 (GNOME 50) y
-Fedora 40–44. Se distribuirá como paquetes `.deb` y `.rpm`.
+A macOS-style photo screensaver for GNOME.
 
-- **Fuente de fotos:** una carpeta (con o sin subcarpetas, sin límite de fotos) o hasta
-  100 fotos elegidas a mano.
-- **Estilos:** Clásico, Ken Burns, Fotos (Windows 11), Flotante, Reflejos, Muro de fotos,
-  Mosaico, Impresiones vintage y Paneles deslizantes.
-- **Opciones:** iniciar tras N minutos, orden aleatorio, velocidad, vista previa, reloj
-  y pedir contraseña al salir.
-- **Idiomas:** español e inglés (gettext).
+GNOME blanks and locks the screen, but it has no screensaver. YourScreenSaver fills that
+gap: after a few minutes of inactivity it turns your screens into a slideshow of your own
+photos, with the styles and options you know from macOS.
 
-Una pequeña extensión de GNOME Shell auxiliar solo se encarga de poner la ventana del
-salvapantallas por encima de todo (en Wayland una aplicación no puede robar el foco).
+## Features
 
-El plan completo está en [docs/PLAN.md](docs/PLAN.md).
+- **Your photos:** a whole folder (optionally including subfolders, with no limit on the
+  number of photos) or up to 100 hand-picked photos.
+- **Styles:** Classic, Ken Burns, Photos (Windows 11), Floating, Reflections, Photo Wall,
+  Shifting Tiles, Vintage Prints and Sliding Panels.
+- **Options:** start after 1–60 minutes of inactivity, shuffle, slow/medium/fast speed,
+  live preview, an optional clock, and asking for your password when you come back.
+- **Smart:** does not start while a video is playing full screen, and gets out of the way
+  when GNOME locks or turns off the screen.
+- **Native:** GPU-accelerated rendering with GTK 4, HiDPI and multi-monitor support, and a
+  libadwaita preferences window.
+- **Languages:** English and Spanish.
 
-## Estado
+Supported formats: JPEG, PNG, WebP, GIF, BMP and TIFF.
 
-| Etapa | Contenido | Estado |
-|---|---|---|
-| 1 | Base: Cargo, CLI, GSettings, fuente de fotos, i18n, Makefile | ✅ Hecha |
-| 2 | Motor del salvapantallas + estilos Clásico, Ken Burns, Fotos (Windows 11) | Pendiente |
-| 3 | Estilos avanzados | Pendiente |
-| 4 | Ventana de preferencias (libadwaita) | Pendiente |
-| 5 | Demonio de inactividad + integración con GNOME + extensión auxiliar | Pendiente |
-| 6 | Empaquetado `.deb` / `.rpm` | Pendiente |
+## Requirements
 
-Por ahora los subcomandos `prefs`, `preview` y `daemon` solo registran un mensaje.
+- GNOME 46 or later on Wayland, for example Ubuntu 24.04, Ubuntu 26.04 or Fedora 40 and
+  later.
 
-## Compilar
+## Installation
 
-Requisitos: Rust estable vía [rustup](https://rustup.rs) (el `rustc` de Ubuntu 24.04 es
-demasiado antiguo) y las bibliotecas de desarrollo:
+Download the package for your distribution from the
+[Releases](https://github.com/juanfer-rg/your-screen-server-gnome/releases) page and
+install it.
 
-```bash
-# Ubuntu / Debian
-sudo apt install build-essential pkg-config libgtk-4-dev libadwaita-1-dev gettext
-```
+On Ubuntu or Debian:
 
 ```bash
-# Fedora
-sudo dnf install gcc pkgconf-pkg-config gtk4-devel libadwaita-devel gettext
+sudo apt install ./yourscreensaver_*.deb
 ```
 
-Se compila contra GTK 4.14 y libadwaita 1.5 (features `v4_14` / `v1_5`) para que el
-binario también funcione en Ubuntu 24.04.
-
-## Uso en desarrollo
+On Fedora:
 
 ```bash
-make build        # cargo build
-make test         # cargo test
-make lint         # cargo fmt --check + cargo clippy -D warnings
-make run          # preferencias, con el schema de data/ y las traducciones de target/locale
-make preview      # vista previa (make preview STYLE=ken-burns)
-make install-dev  # instala el schema en ~/.local/share/glib-2.0/schemas
+sudo dnf install ./yourscreensaver-*.rpm
 ```
 
-`make run` y `make preview` no necesitan instalar nada: exportan
-`GSETTINGS_SCHEMA_DIR=data/` (schema compilado con `make schemas`) y
-`YOURSCREENSAVER_LOCALEDIR=target/locale` (traducciones compiladas con `make mo`).
-Para usar `cargo run` o `gsettings` directamente, ejecuta antes `make install-dev`:
+Then log out and back in once. Open **YourScreenSaver** from the app grid to pick your
+photos and a style.
+
+### Why a GNOME Shell extension is included
+
+On Wayland, an application cannot bring its own window in front of the one you are using.
+The package therefore ships a tiny helper extension whose only job is to raise the
+screensaver window above everything else. YourScreenSaver enables it for you the first time
+you open it. If you turn it off, the preferences window shows a button to turn it back on.
+
+## Usage
+
+```text
+yourscreensaver            Open the preferences window
+yourscreensaver preview    Show the screensaver now (--style <id> to try another style)
+yourscreensaver daemon     Watch for inactivity (started automatically at login)
+```
+
+The screensaver closes as soon as you press a key, click, scroll or move the mouse.
+
+The settings are stored in GSettings, so they can also be changed from a terminal:
 
 ```bash
 gsettings list-recursively io.github.juanfer_rg.YourScreenSaver
 ```
 
-### Traducciones
+## Uninstallation
+
+Remove the `yourscreensaver` package with `sudo apt remove yourscreensaver` or
+`sudo dnf remove yourscreensaver`. This removes the application, its background service and
+the helper extension.
+
+## Building from source
+
+You need a recent stable Rust toolchain from [rustup](https://rustup.rs) and the GTK 4
+(4.14 or later) and libadwaita (1.5 or later) development files.
+
+On Ubuntu or Debian:
 
 ```bash
-make pot   # extrae las cadenas a po/yourscreensaver.pot
-make po    # actualiza po/es.po y po/en.po
-make mo    # compila los .mo en target/locale
+sudo apt install build-essential pkg-config libgtk-4-dev libadwaita-1-dev gettext
 ```
 
-Las cadenas se marcan con `gettext("…")`. Los archivos con cadenas traducibles se
-listan en `po/POTFILES`.
+On Fedora:
+
+```bash
+sudo dnf install gcc pkgconf-pkg-config gtk4-devel libadwaita-devel gettext
+```
+
+Then build and run the tests:
+
+```bash
+make build
+make test
+```
+
+## Translations
+
+Translations live in `po/`. To add a language, add its code to `po/LINGUAS` and run
+`make po`. Then translate the new `po/<lang>.po` file.
