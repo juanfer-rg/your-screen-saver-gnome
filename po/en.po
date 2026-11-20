@@ -1,0 +1,123 @@
+# English translations for YourScreenSaver.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: yourscreensaver 0.1.0\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-11-20 18:19-0500\n"
+"PO-Revision-Date: 2026-11-20 18:19-0500\n"
+"Last-Translator: YourScreenSaver contributors\n"
+"Language-Team: none\n"
+"Language: en_US\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: data/io.github.juanfer_rg.YourScreenSaver.gschema.xml:18
+msgid "Photo source"
+msgstr "Photo source"
+
+#: data/io.github.juanfer_rg.YourScreenSaver.gschema.xml:19
+msgid "Show every photo in a folder, or a hand-picked list of photos."
+msgstr "Show every photo in a folder, or a hand-picked list of photos."
+
+#: data/io.github.juanfer_rg.YourScreenSaver.gschema.xml:23
+msgid "Photo folder"
+msgstr "Photo folder"
+
+#: data/io.github.juanfer_rg.YourScreenSaver.gschema.xml:24
+msgid "Absolute path of the folder to show photos from. Empty means the user’s Pictures folder."
+msgstr "Absolute path of the folder to show photos from. Empty means the user’s Pictures folder."
+
+#: data/io.github.juanfer_rg.YourScreenSaver.gschema.xml:28
+msgid "Include subfolders"
+msgstr "Include subfolders"
+
+#: data/io.github.juanfer_rg.YourScreenSaver.gschema.xml:29
+msgid "Also show photos found in subfolders of the photo folder. There is no limit on the number of photos."
+msgstr "Also show photos found in subfolders of the photo folder. There is no limit on the number of photos."
+
+#: data/io.github.juanfer_rg.YourScreenSaver.gschema.xml:33
+msgid "Individual photos"
+msgstr "Individual photos"
+
+#: data/io.github.juanfer_rg.YourScreenSaver.gschema.xml:34
+msgid "Absolute paths of hand-picked photos (at most 100)."
+msgstr "Absolute paths of hand-picked photos (at most 100)."
+
+#: data/io.github.juanfer_rg.YourScreenSaver.gschema.xml:40
+msgid "Style"
+msgstr "Style"
+
+#: data/io.github.juanfer_rg.YourScreenSaver.gschema.xml:41
+msgid "Identifier of the screensaver style, for example “classic” or “ken-burns”."
+msgstr "Identifier of the screensaver style, for example “classic” or “ken-burns”."
+
+#: data/io.github.juanfer_rg.YourScreenSaver.gschema.xml:45
+msgid "Shuffle photos"
+msgstr "Shuffle photos"
+
+#: data/io.github.juanfer_rg.YourScreenSaver.gschema.xml:46
+msgid "Show the photos in random order."
+msgstr "Show the photos in random order."
+
+#: data/io.github.juanfer_rg.YourScreenSaver.gschema.xml:50
+msgid "Speed"
+msgstr "Speed"
+
+#: data/io.github.juanfer_rg.YourScreenSaver.gschema.xml:51
+msgid "How fast the photos change and move."
+msgstr "How fast the photos change and move."
+
+#: data/io.github.juanfer_rg.YourScreenSaver.gschema.xml:58
+msgid "Start after"
+msgstr "Start after"
+
+#: data/io.github.juanfer_rg.YourScreenSaver.gschema.xml:59
+msgid "Minutes of inactivity before the screensaver starts. 0 means never."
+msgstr "Minutes of inactivity before the screensaver starts. 0 means never."
+
+#: data/io.github.juanfer_rg.YourScreenSaver.gschema.xml:63
+msgid "Show clock"
+msgstr "Show clock"
+
+#: data/io.github.juanfer_rg.YourScreenSaver.gschema.xml:64
+msgid "Show the current time over the photos."
+msgstr "Show the current time over the photos."
+
+#: data/io.github.juanfer_rg.YourScreenSaver.gschema.xml:68
+msgid "24-hour clock"
+msgstr "24-hour clock"
+
+#: data/io.github.juanfer_rg.YourScreenSaver.gschema.xml:69
+msgid "Use the 24-hour format for the clock."
+msgstr "Use the 24-hour format for the clock."
+
+#: data/io.github.juanfer_rg.YourScreenSaver.gschema.xml:73
+msgid "Require password"
+msgstr "Require password"
+
+#: data/io.github.juanfer_rg.YourScreenSaver.gschema.xml:74
+msgid "Lock the session when the screensaver is dismissed."
+msgstr "Lock the session when the screensaver is dismissed."
+
+#: data/io.github.juanfer_rg.YourScreenSaver.gschema.xml:79
+msgid "Password grace period"
+msgstr "Password grace period"
+
+#: data/io.github.juanfer_rg.YourScreenSaver.gschema.xml:80
+msgid "Seconds the screensaver may run before dismissing it locks the session."
+msgstr "Seconds the screensaver may run before dismissing it locks the session."
+
+#: src/main.rs:48
+msgid "The idle daemon is not implemented yet."
+msgstr "The idle daemon is not implemented yet."
+
+#: src/main.rs:56
+msgid "The screensaver preview is not implemented yet."
+msgstr "The screensaver preview is not implemented yet."
+
+#: src/main.rs:63
+msgid "The preferences window is not implemented yet."
+msgstr "The preferences window is not implemented yet."

@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist gettext-domain="yourscreensaver">
+  <enum id="io.github.juanfer_rg.YourScreenSaver.SourceMode">
+    <value nick="folder" value="0"/>
+    <value nick="files" value="1"/>
+  </enum>
+
+  <enum id="io.github.juanfer_rg.YourScreenSaver.Speed">
+    <value nick="slow" value="0"/>
+    <value nick="medium" value="1"/>
+    <value nick="fast" value="2"/>
+  </enum>
+
+  <schema id="io.github.juanfer_rg.YourScreenSaver" path="/io/github/juanfer_rg/YourScreenSaver/">
+    <!-- Photo source -->
+    <key name="source-mode" enum="io.github.juanfer_rg.YourScreenSaver.SourceMode">
+      <default>'folder'</default>
+      <summary>Photo source</summary>
+      <description>Show every photo in a folder, or a hand-picked list of photos.</description>
+    </key>
+    <key name="folder-path" type="s">
+      <default>''</default>
+      <summary>Photo folder</summary>
+      <description>Absolute path of the folder to show photos from. Empty means the user’s Pictures folder.</description>
+    </key>
+    <key name="recursive" type="b">
+      <default>true</default>
+      <summary>Include subfolders</summary>
+      <description>Also show photos found in subfolders of the photo folder. There is no limit on the number of photos.</description>
+    </key>
+    <key name="files" type="as">
+      <default>[]</default>
+      <summary>Individual photos</summary>
+      <description>Absolute paths of hand-picked photos (at most 100).</description>
+    </key>
+
+    <!-- Style -->
+    <key name="style" type="s">
+      <default>'classic'</default>
+      <summary>Style</summary>
+      <description>Identifier of the screensaver style, for example “classic” or “ken-burns”.</description>
+    </key>
+    <key name="shuffle" type="b">
+      <default>true</default>
+      <summary>Shuffle photos</summary>
+      <description>Show the photos in random order.</description>
+    </key>
+    <key name="speed" enum="io.github.juanfer_rg.YourScreenSaver.Speed">
+      <default>'medium'</default>
+      <summary>Speed</summary>
+      <description>How fast the photos change and move.</description>
+    </key>
+
+    <!-- General -->
+    <key name="idle-minutes" type="u">
+      <range min="0" max="60"/>
+      <default>5</default>
+      <summary>Start after</summary>
+      <description>Minutes of inactivity before the screensaver starts. 0 means never.</description>
+    </key>
+    <key name="show-clock" type="b">
+      <default>false</default>
+      <summary>Show clock</summary>
+      <description>Show the current time over the photos.</description>
+    </key>
+    <key name="clock-24h" type="b">
+      <default>true</default>
+      <summary>24-hour clock</summary>
+      <description>Use the 24-hour format for the clock.</description>
+    </key>
+    <key name="require-password" type="b">
+      <default>false</default>
+      <summary>Require password</summary>
+      <description>Lock the session when the screensaver is dismissed.</description>
+    </key>
+    <key name="password-grace-seconds" type="u">
+      <range min="0" max="3600"/>
+      <default>5</default>
+      <summary>Password grace period</summary>
+      <description>Seconds the screensaver may run before dismissing it locks the session.</description>
+    </key>
+  </schema>
+</schemalist>

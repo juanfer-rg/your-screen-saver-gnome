@@ -1,0 +1,78 @@
+APP_ID      := io.github.juanfer_rg.YourScreenSaver
+DOMAIN      := yourscreensaver
+VERSION     := $(shell sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+SCHEMA      := data/$(APP_ID).gschema.xml
+SCHEMA_DIR  := $(HOME)/.local/share/glib-2.0/schemas
+LOCALE_DIR  := $(CURDIR)/target/locale
+POT         := po/$(DOMAIN).pot
+LINGUAS     := $(shell grep -v '^\#' po/LINGUAS)
+POTFILES    := $(shell grep -v '^\#' po/POTFILES)
+STYLE       ?=
+
+# Development runs use the schema compiled in data/ and the .mo files in target/locale,
+# so nothing has to be installed system-wide.
+DEV_ENV     := GSETTINGS_SCHEMA_DIR=$(CURDIR)/data YOURSCREENSAVER_LOCALEDIR=$(LOCALE_DIR)
+
+.PHONY: build run preview daemon test lint fmt schemas install-dev uninstall-dev pot po mo clean
+
+build:
+	cargo build
+
+## Open the preferences (default subcommand).
+run: schemas mo
+	$(DEV_ENV) cargo run -- prefs
+
+## Preview the screensaver; pick a style with `make preview STYLE=ken-burns`.
+preview: schemas mo
+	$(DEV_ENV) cargo run -- preview $(if $(STYLE),--style $(STYLE))
+
+daemon: schemas mo
+	$(DEV_ENV) cargo run -- daemon
+
+test:
+	cargo test
+
+lint:
+	cargo fmt --check
+	cargo clippy --all-targets -- -D warnings
+
+fmt:
+	cargo fmt
+
+## Validate and compile the schema in place (data/gschemas.compiled, git-ignored).
+schemas:
+	glib-compile-schemas --strict data/
+
+## Install the schema for the current user so plain `cargo run` and gsettings work.
+install-dev:
+	@mkdir -p $(SCHEMA_DIR)
+	install -m 644 $(SCHEMA) $(SCHEMA_DIR)/
+	glib-compile-schemas $(SCHEMA_DIR)
+	@echo "Schema installed. Try: gsettings list-recursively $(APP_ID)"
+
+uninstall-dev:
+	rm -f $(SCHEMA_DIR)/$(APP_ID).gschema.xml
+	glib-compile-schemas $(SCHEMA_DIR)
+
+## Extract translatable strings into po/yourscreensaver.pot.
+## xgettext 0.23 has no Rust parser; the C one handles gettext("…") calls fine.
+pot:
+	xgettext --from-code=UTF-8 --package-name=$(DOMAIN) --package-version=$(VERSION) \
+		--msgid-bugs-address= -o $(POT) $(filter %.xml,$(POTFILES))
+	xgettext -j --from-code=UTF-8 -L C -k -kgettext -kngettext:1,2 -kpgettext:1c,2 \
+		--add-comments=Translators -o $(POT) $(filter %.rs,$(POTFILES))
+
+## Merge the template into every po/<lang>.po.
+po: pot
+	@for lang in $(LINGUAS); do \
+		echo "msgmerge $$lang"; msgmerge -q -U --backup=none po/$$lang.po $(POT); done
+
+## Compile translations into target/locale/<lang>/LC_MESSAGES/yourscreensaver.mo.
+mo:
+	@for lang in $(LINGUAS); do \
+		mkdir -p $(LOCALE_DIR)/$$lang/LC_MESSAGES; \
+		msgfmt --check -o $(LOCALE_DIR)/$$lang/LC_MESSAGES/$(DOMAIN).mo po/$$lang.po; done
+
+clean:
+	cargo clean
+	rm -rf dist data/gschemas.compiled

@@ -1,0 +1,123 @@
+# Spanish translations for YourScreenSaver.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: yourscreensaver 0.1.0\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-11-20 18:19-0500\n"
+"PO-Revision-Date: 2026-11-20 18:19-0500\n"
+"Last-Translator: YourScreenSaver contributors\n"
+"Language-Team: none\n"
+"Language: es\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: data/io.github.juanfer_rg.YourScreenSaver.gschema.xml:18
+msgid "Photo source"
+msgstr "Fuente de fotos"
+
+#: data/io.github.juanfer_rg.YourScreenSaver.gschema.xml:19
+msgid "Show every photo in a folder, or a hand-picked list of photos."
+msgstr "Mostrar todas las fotos de una carpeta o una lista de fotos elegidas a mano."
+
+#: data/io.github.juanfer_rg.YourScreenSaver.gschema.xml:23
+msgid "Photo folder"
+msgstr "Carpeta de fotos"
+
+#: data/io.github.juanfer_rg.YourScreenSaver.gschema.xml:24
+msgid "Absolute path of the folder to show photos from. Empty means the user’s Pictures folder."
+msgstr "Ruta absoluta de la carpeta de la que se muestran las fotos. Vacía significa la carpeta Imágenes del usuario."
+
+#: data/io.github.juanfer_rg.YourScreenSaver.gschema.xml:28
+msgid "Include subfolders"
+msgstr "Incluir subcarpetas"
+
+#: data/io.github.juanfer_rg.YourScreenSaver.gschema.xml:29
+msgid "Also show photos found in subfolders of the photo folder. There is no limit on the number of photos."
+msgstr "Mostrar también las fotos de las subcarpetas de la carpeta de fotos. No hay límite en la cantidad de fotos."
+
+#: data/io.github.juanfer_rg.YourScreenSaver.gschema.xml:33
+msgid "Individual photos"
+msgstr "Fotos individuales"
+
+#: data/io.github.juanfer_rg.YourScreenSaver.gschema.xml:34
+msgid "Absolute paths of hand-picked photos (at most 100)."
+msgstr "Rutas absolutas de las fotos elegidas a mano (máximo 100)."
+
+#: data/io.github.juanfer_rg.YourScreenSaver.gschema.xml:40
+msgid "Style"
+msgstr "Estilo"
+
+#: data/io.github.juanfer_rg.YourScreenSaver.gschema.xml:41
+msgid "Identifier of the screensaver style, for example “classic” or “ken-burns”."
+msgstr "Identificador del estilo del salvapantallas, por ejemplo «classic» o «ken-burns»."
+
+#: data/io.github.juanfer_rg.YourScreenSaver.gschema.xml:45
+msgid "Shuffle photos"
+msgstr "Orden aleatorio"
+
+#: data/io.github.juanfer_rg.YourScreenSaver.gschema.xml:46
+msgid "Show the photos in random order."
+msgstr "Mostrar las fotos en orden aleatorio."
+
+#: data/io.github.juanfer_rg.YourScreenSaver.gschema.xml:50
+msgid "Speed"
+msgstr "Velocidad"
+
+#: data/io.github.juanfer_rg.YourScreenSaver.gschema.xml:51
+msgid "How fast the photos change and move."
+msgstr "Qué tan rápido cambian y se mueven las fotos."
+
+#: data/io.github.juanfer_rg.YourScreenSaver.gschema.xml:58
+msgid "Start after"
+msgstr "Iniciar tras"
+
+#: data/io.github.juanfer_rg.YourScreenSaver.gschema.xml:59
+msgid "Minutes of inactivity before the screensaver starts. 0 means never."
+msgstr "Minutos de inactividad antes de que se inicie el salvapantallas. 0 significa nunca."
+
+#: data/io.github.juanfer_rg.YourScreenSaver.gschema.xml:63
+msgid "Show clock"
+msgstr "Mostrar reloj"
+
+#: data/io.github.juanfer_rg.YourScreenSaver.gschema.xml:64
+msgid "Show the current time over the photos."
+msgstr "Mostrar la hora actual sobre las fotos."
+
+#: data/io.github.juanfer_rg.YourScreenSaver.gschema.xml:68
+msgid "24-hour clock"
+msgstr "Reloj de 24 horas"
+
+#: data/io.github.juanfer_rg.YourScreenSaver.gschema.xml:69
+msgid "Use the 24-hour format for the clock."
+msgstr "Usar el formato de 24 horas para el reloj."
+
+#: data/io.github.juanfer_rg.YourScreenSaver.gschema.xml:73
+msgid "Require password"
+msgstr "Pedir contraseña"
+
+#: data/io.github.juanfer_rg.YourScreenSaver.gschema.xml:74
+msgid "Lock the session when the screensaver is dismissed."
+msgstr "Bloquear la sesión al salir del salvapantallas."
+
+#: data/io.github.juanfer_rg.YourScreenSaver.gschema.xml:79
+msgid "Password grace period"
+msgstr "Periodo de gracia de la contraseña"
+
+#: data/io.github.juanfer_rg.YourScreenSaver.gschema.xml:80
+msgid "Seconds the screensaver may run before dismissing it locks the session."
+msgstr "Segundos que puede estar activo el salvapantallas antes de que salir de él bloquee la sesión."
+
+#: src/main.rs:48
+msgid "The idle daemon is not implemented yet."
+msgstr "El demonio de inactividad aún no está implementado."
+
+#: src/main.rs:56
+msgid "The screensaver preview is not implemented yet."
+msgstr "La vista previa del salvapantallas aún no está implementada."
+
+#: src/main.rs:63
+msgid "The preferences window is not implemented yet."
+msgstr "La ventana de preferencias aún no está implementada."

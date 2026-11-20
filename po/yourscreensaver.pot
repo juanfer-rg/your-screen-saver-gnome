@@ -1,0 +1,131 @@
+# SOME DESCRIPTIVE TITLE.
+# Copyright (C) YEAR THE PACKAGE'S COPYRIGHT HOLDER
+# This file is distributed under the same license as the PACKAGE package.
+# FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
+#
+#, fuzzy
+msgid ""
+msgstr ""
+"Project-Id-Version: PACKAGE VERSION\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-11-20 18:21-0500\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"Language: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#: data/io.github.juanfer_rg.YourScreenSaver.gschema.xml:18
+msgid "Photo source"
+msgstr ""
+
+#: data/io.github.juanfer_rg.YourScreenSaver.gschema.xml:19
+msgid "Show every photo in a folder, or a hand-picked list of photos."
+msgstr ""
+
+#: data/io.github.juanfer_rg.YourScreenSaver.gschema.xml:23
+msgid "Photo folder"
+msgstr ""
+
+#: data/io.github.juanfer_rg.YourScreenSaver.gschema.xml:24
+msgid ""
+"Absolute path of the folder to show photos from. Empty means the user’s "
+"Pictures folder."
+msgstr ""
+
+#: data/io.github.juanfer_rg.YourScreenSaver.gschema.xml:28
+msgid "Include subfolders"
+msgstr ""
+
+#: data/io.github.juanfer_rg.YourScreenSaver.gschema.xml:29
+msgid ""
+"Also show photos found in subfolders of the photo folder. There is no limit "
+"on the number of photos."
+msgstr ""
+
+#: data/io.github.juanfer_rg.YourScreenSaver.gschema.xml:33
+msgid "Individual photos"
+msgstr ""
+
+#: data/io.github.juanfer_rg.YourScreenSaver.gschema.xml:34
+msgid "Absolute paths of hand-picked photos (at most 100)."
+msgstr ""
+
+#: data/io.github.juanfer_rg.YourScreenSaver.gschema.xml:40
+msgid "Style"
+msgstr ""
+
+#: data/io.github.juanfer_rg.YourScreenSaver.gschema.xml:41
+msgid ""
+"Identifier of the screensaver style, for example “classic” or “ken-burns”."
+msgstr ""
+
+#: data/io.github.juanfer_rg.YourScreenSaver.gschema.xml:45
+msgid "Shuffle photos"
+msgstr ""
+
+#: data/io.github.juanfer_rg.YourScreenSaver.gschema.xml:46
+msgid "Show the photos in random order."
+msgstr ""
+
+#: data/io.github.juanfer_rg.YourScreenSaver.gschema.xml:50
+msgid "Speed"
+msgstr ""
+
+#: data/io.github.juanfer_rg.YourScreenSaver.gschema.xml:51
+msgid "How fast the photos change and move."
+msgstr ""
+
+#: data/io.github.juanfer_rg.YourScreenSaver.gschema.xml:58
+msgid "Start after"
+msgstr ""
+
+#: data/io.github.juanfer_rg.YourScreenSaver.gschema.xml:59
+msgid "Minutes of inactivity before the screensaver starts. 0 means never."
+msgstr ""
+
+#: data/io.github.juanfer_rg.YourScreenSaver.gschema.xml:63
+msgid "Show clock"
+msgstr ""
+
+#: data/io.github.juanfer_rg.YourScreenSaver.gschema.xml:64
+msgid "Show the current time over the photos."
+msgstr ""
+
+#: data/io.github.juanfer_rg.YourScreenSaver.gschema.xml:68
+msgid "24-hour clock"
+msgstr ""
+
+#: data/io.github.juanfer_rg.YourScreenSaver.gschema.xml:69
+msgid "Use the 24-hour format for the clock."
+msgstr ""
+
+#: data/io.github.juanfer_rg.YourScreenSaver.gschema.xml:73
+msgid "Require password"
+msgstr ""
+
+#: data/io.github.juanfer_rg.YourScreenSaver.gschema.xml:74
+msgid "Lock the session when the screensaver is dismissed."
+msgstr ""
+
+#: data/io.github.juanfer_rg.YourScreenSaver.gschema.xml:79
+msgid "Password grace period"
+msgstr ""
+
+#: data/io.github.juanfer_rg.YourScreenSaver.gschema.xml:80
+msgid "Seconds the screensaver may run before dismissing it locks the session."
+msgstr ""
+
+#: src/main.rs:48
+msgid "The idle daemon is not implemented yet."
+msgstr ""
+
+#: src/main.rs:56
+msgid "The screensaver preview is not implemented yet."
+msgstr ""
+
+#: src/main.rs:63
+msgid "The preferences window is not implemented yet."
+msgstr ""

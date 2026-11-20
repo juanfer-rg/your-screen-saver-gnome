@@ -1,0 +1,47 @@
+[package]
+name = "yourscreensaver"
+version = "0.1.0"
+edition = "2021"
+description = "macOS-style photo screensaver for GNOME"
+readme = "README.md"
+
+[lib]
+name = "yourscreensaver"
+path = "src/lib.rs"
+
+[[bin]]
+name = "yourscreensaver"
+path = "src/main.rs"
+
+[dependencies]
+# GTK 4.14 / libadwaita 1.5 = Ubuntu 24.04 (GNOME 46): the binary must run there too.
+gtk = { version = "0.11.5", package = "gtk4", features = ["v4_14"] }
+adw = { version = "0.9.2", package = "libadwaita", features = ["v1_5"] }
+gio = "0.22.11"
+glib = "0.22.11"
+zbus = "6.5.0"
+# Only decoders; the default AVIF *encoder* (rav1e) is heavy and unused.
+image = { version = "0.25.10", default-features = false, features = ["jpeg", "png", "webp", "gif", "bmp", "tiff", "rayon"] }
+rayon = "1.12.0"
+fast_image_resize = "6.2.0"
+jwalk = "0.9.0"
+kamadak-exif = "0.6.2"
+# Link against the system libintl (glibc) instead of building GNU gettext.
+gettext-rs = { version = "0.8.0", features = ["gettext-system"] }
+rand = "0.10.4"
+clap = { version = "4.6.9", features = ["derive"] }
+anyhow = "1.0.104"
+log = "0.4.35"
+env_logger = "0.11.12"
+
+[dev-dependencies]
+tempfile = "3.27.0"
+
+[profile.release]
+lto = "thin"
+codegen-units = 4
+
+[lints.cargo]
+# Stage 1 declares the dependencies of later stages up front (adw, zbus, image…).
+# Remove this once every stage has landed.
+unused_dependencies = "allow"
