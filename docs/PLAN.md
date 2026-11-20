@@ -11,6 +11,20 @@ Requirements:
 
 Directory: `/mnt/XFiles/Projects/YourScreenSaver`. App ID: `io.github.juanfer_rg.YourScreenSaver`.
 
+## Status (2026-11-20)
+| Stage | State | Where |
+|---|---|---|
+| 1. Project base | ✅ Done and verified (19 tests, `make lint` clean) | `main` @ `b070a5d`; follow-up `5225b07` (English README + plan) |
+| 2. Engine + base styles | 🚧 In progress (child session) | branch `etapa2-motor` (worktree) |
+| 4. Preferences | ⏸ Postponed by the user (can run in parallel with 2 later) | — |
+| 3. Advanced styles | Waiting for 2 | — |
+| 5. Daemon + GNOME integration | Waiting for 2 | — |
+| 6. Packaging (.deb/.rpm) | Waiting for all | — |
+
+Repository: `origin` = `github.com/juanfer-rg/your-screen-saver-gnome`; `main` is 1 commit ahead of `origin/main` (not pushed yet).
+
+Next: Stage 2 runs alone first, in its own worktree branch. Stage 4 can start later (it only touches `src/main.rs` and `src/lib.rs` for its own subcommand and `mod` lines). Once Stage 2 is merged into `main`, Stages 3 and 5 can start in parallel.
+
 ## Architecture: Rust app plus a minimal helper extension
 - **Everything in Rust** (one `yourscreensaver` binary): idle daemon, photo loading and decoding, rendering and animation, preferences.
 - **JS helper extension (~100 lines)** `yourscreensaver-helper@juanfer-rg.github.io`: it only finds the screensaver window (by app_id) and puts it **on top of everything with focus** (`make_above()` + `Main.activateWindow`). Reason: on Wayland, Mutter blocks focus stealing, so a window opened by a daemon without user interaction ends up **below the active window**. The API surface is minimal, so the risk across GNOME 46–50 is low.
