@@ -11,19 +11,21 @@ Requirements:
 
 Directory: `/mnt/XFiles/Projects/YourScreenSaver`. App ID: `io.github.juanfer_rg.YourScreenSaver`.
 
-## Status (2026-11-20)
+## Status (2026-11-21)
 | Stage | State | Where |
 |---|---|---|
 | 1. Project base | ✅ Done and verified (19 tests, `make lint` clean) | `main` @ `b070a5d`; follow-up `5225b07` (English README + plan) |
-| 2. Engine + base styles | 🚧 In progress (child session) | branch `etapa2-motor` (worktree) |
-| 4. Preferences | ⏸ Postponed by the user (can run in parallel with 2 later) | — |
+| 2. Engine + base styles | ✅ Done (61 tests, `make lint` clean; Classic and Ken Burns previewed on both monitors) — not merged yet | branch `claude/zealous-williams-69783b` @ `3ffff92` |
+| 4. Preferences | ⏸ Postponed by the user (can start any time) | — |
 | 3. Advanced styles | Waiting for 2 | — |
 | 5. Daemon + GNOME integration | Waiting for 2 | — |
 | 6. Packaging (.deb/.rpm) | Waiting for all | — |
 
-Repository: `origin` = `github.com/juanfer-rg/your-screen-saver-gnome`; `main` is 1 commit ahead of `origin/main` (not pushed yet).
+Repository: `origin` = `github.com/juanfer-rg/your-screen-saver-gnome`; `main` is ahead of `origin/main` (not pushed yet).
 
-Next: Stage 2 runs alone first, in its own worktree branch. Stage 4 can start later (it only touches `src/main.rs` and `src/lib.rs` for its own subcommand and `mod` lines). Once Stage 2 is merged into `main`, Stages 3 and 5 can start in parallel.
+**Test photos:** all manual tests and previews use `/mnt/XFiles/CloudFiles/Mega/Wallpapers` (1,880 photos, 4.3 GB, JPG/JPEG/PNG, no subfolders), set in the dev GSettings (`source-mode=folder`, `folder-path`). It is also the large-folder stress test: unlimited folder mode, fast first photo, no memory growth. The schema default stays `''` (= the user's Pictures folder) because the package is public.
+
+Next: merge Stage 2 into `main` (with the user's OK), then start Stages 3 and 5 in parallel; Stage 4 can join at any time (it only touches `src/main.rs` and `src/lib.rs` for its own subcommand and `mod` lines).
 
 ## Architecture: Rust app plus a minimal helper extension
 - **Everything in Rust** (one `yourscreensaver` binary): idle daemon, photo loading and decoding, rendering and animation, preferences.
@@ -129,7 +131,7 @@ Stable Rust through rustup (Ubuntu 24.04's rustc is old), `libgtk-4-dev`, `libad
 ## Verification
 1. `cargo fmt --check`, `cargo clippy -- -D warnings`, `cargo test` (photo source).
 2. `glib-compile-schemas --strict data/`.
-3. `make install-dev` (schema in `~/.local/share/glib-2.0/schemas`, extension symlinked), `cargo run -- prefs`: pick a folder and photos (test the 100 cap), `cargo run -- preview` with every style; check the clock, multi-monitor, exit, smooth fps.
+3. `make install-dev` (schema in `~/.local/share/glib-2.0/schemas`, extension symlinked), `cargo run -- prefs`: pick a folder and photos (test the 100 cap), `cargo run -- preview` with every style using `/mnt/XFiles/CloudFiles/Mega/Wallpapers`; check the clock, multi-monitor, exit, smooth fps.
 4. `cargo run -- daemon` with `idle-minutes=1`: starts on its own after inactivity, does not start during a full-screen video, appears above an active window (with the extension) and locks on exit when configured.
 5. `make deb` / `make rpm`; install the .deb locally (Ubuntu 26.04) and check the systemd service. Ubuntu 24.04 and Fedora cannot be tested here: documented in the README.
 
