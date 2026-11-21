@@ -15,17 +15,17 @@ Directory: `/mnt/XFiles/Projects/YourScreenSaver`. App ID: `io.github.juanfer_rg
 | Stage | State | Where |
 |---|---|---|
 | 1. Project base | ✅ Done and verified (19 tests, `make lint` clean) | `main` @ `b070a5d`; follow-up `5225b07` (English README + plan) |
-| 2. Engine + base styles | ✅ Done (61 tests, `make lint` clean; Classic and Ken Burns previewed on both monitors) — not merged yet | branch `claude/zealous-williams-69783b` @ `3ffff92` |
+| 2. Engine + base styles | ✅ Done and merged (68 tests, `make lint` clean; Classic, Ken Burns and Photos (Windows) compose several photos per slide; previewed on both monitors with the Wallpapers folder) | `main` @ `d239f5c` (branch `claude/zealous-williams-69783b` @ `88abb8b`) |
 | 4. Preferences | ⏸ Postponed by the user (can start any time) | — |
-| 3. Advanced styles | Waiting for 2 | — |
-| 5. Daemon + GNOME integration | Waiting for 2 | — |
+| 3. Advanced styles | ⏳ Ready to start | — |
+| 5. Daemon + GNOME integration | ⏳ Ready to start | — |
 | 6. Packaging (.deb/.rpm) | Waiting for all | — |
 
 Repository: `origin` = `github.com/juanfer-rg/your-screen-saver-gnome`; `main` is ahead of `origin/main` (not pushed yet).
 
 **Test photos:** all manual tests and previews use `/mnt/XFiles/CloudFiles/Mega/Wallpapers` (1,880 photos, 4.3 GB, JPG/JPEG/PNG, no subfolders), set in the dev GSettings (`source-mode=folder`, `folder-path`). It is also the large-folder stress test: unlimited folder mode, fast first photo, no memory growth. The schema default stays `''` (= the user's Pictures folder) because the package is public.
 
-Next: merge Stage 2 into `main` (with the user's OK), then start Stages 3 and 5 in parallel; Stage 4 can join at any time (it only touches `src/main.rs` and `src/lib.rs` for its own subcommand and `mod` lines).
+Next: Stages 3, 4 and 5 can now start in parallel, each in its own worktree branch cut from `main`.
 
 ## Architecture: Rust app plus a minimal helper extension
 - **Everything in Rust** (one `yourscreensaver` binary): idle daemon, photo loading and decoding, rendering and animation, preferences.
