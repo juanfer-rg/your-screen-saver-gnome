@@ -17,16 +17,16 @@ use crate::saver::scene::{transform_around, FadeMask};
 pub const ID: &str = "reflections";
 
 /// Height of the photo in the middle, as a fraction of the screen height.
-const HEIGHT: f32 = 0.42;
+const HEIGHT: f32 = 0.36;
 /// Widest a photo may be (panoramas), as a fraction of the screen width.
 const MAX_WIDTH: f32 = 0.6;
 /// Size and brightness of the photos next to the middle one.
-const SIDE_SCALE: f32 = 0.72;
+const SIDE_SCALE: f32 = 0.7;
 const SIDE_OPACITY: f32 = 0.5;
 /// Where the photos stand, as a fraction of the screen height.
-const FLOOR: f32 = 0.62;
+const FLOOR: f32 = 0.6;
 /// Space between photos, as a fraction of the screen height.
-const GAP: f32 = 0.035;
+const GAP: f32 = 0.04;
 /// Reflection: starting alpha and how much of the photo it shows.
 const REFLECTION_ALPHA: f32 = 0.38;
 const REFLECTION_DEPTH: f32 = 0.5;

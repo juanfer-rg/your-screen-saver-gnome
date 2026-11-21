@@ -162,7 +162,6 @@ impl VintagePrints {
         let vp = self.viewport;
         let drop = DROP / self.speed;
         let leave = LEAVE / self.speed;
-        let layer = scene.push_layer(1.0, None);
         for print in &self.prints {
             let t = progress(now, print.start, drop);
             let e = Easing::OutCubic.apply(t) as f32;
@@ -186,7 +185,6 @@ impl VintagePrints {
                 scale: landed(DROP_SCALE, 1.0),
                 // Falls in slightly from above.
                 offset: (0.0, landed(-0.06 * vp.height, 0.0)),
-                opacity,
                 // High above the table the shadow is wide and faint.
                 shadow: Some(Shadow::soft(
                     landed(40.0, 10.0),
@@ -194,10 +192,9 @@ impl VintagePrints {
                     landed(0.25, 0.5),
                 )),
                 tint: Some(TINT),
+                fog: None,
             };
-            for item in framed.items() {
-                layer.push(item);
-            }
+            framed.draw(scene, opacity);
         }
     }
 }

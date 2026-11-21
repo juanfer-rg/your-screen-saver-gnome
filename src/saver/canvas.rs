@@ -59,33 +59,12 @@ mod imp {
             if opacity <= 0.0 {
                 return;
             }
-            let bounds = graphene::Rect::new(0.0, 0.0, width, height);
             let faded = opacity < 1.0;
             if faded {
                 snapshot.push_opacity(f64::from(opacity));
             }
 
-            let scene = self.scene.borrow();
-            snapshot.append_color(&scene.background, &bounds);
-            for layer in &scene.layers {
-                if layer.opacity <= 0.0 {
-                    continue;
-                }
-                let grouped = layer.opacity < 1.0;
-                if grouped {
-                    snapshot.push_opacity(f64::from(layer.opacity));
-                }
-                if let Some(fill) = &layer.fill {
-                    snapshot.append_color(fill, &bounds);
-                }
-                for item in &layer.items {
-                    draw_item(snapshot, item);
-                }
-                if grouped {
-                    snapshot.pop();
-                }
-            }
-            drop(scene);
+            draw_scene(snapshot, &self.scene.borrow(), width, height);
 
             self.draw_warm_up(snapshot);
             if let Some(clock) = &*self.clock.borrow() {
@@ -113,6 +92,31 @@ mod imp {
                 *frames = frames.saturating_sub(1);
                 *frames > 0
             });
+        }
+    }
+}
+
+/// Draws `scene` (background and layers, not the clock) on a `width` ×
+/// `height` area. Public so tools can render a scene off screen.
+pub fn draw_scene(snapshot: &gtk::Snapshot, scene: &Scene, width: f32, height: f32) {
+    let bounds = graphene::Rect::new(0.0, 0.0, width, height);
+    snapshot.append_color(&scene.background, &bounds);
+    for layer in &scene.layers {
+        if layer.opacity <= 0.0 {
+            continue;
+        }
+        let grouped = layer.opacity < 1.0;
+        if grouped {
+            snapshot.push_opacity(f64::from(layer.opacity));
+        }
+        if let Some(fill) = &layer.fill {
+            snapshot.append_color(fill, &bounds);
+        }
+        for item in &layer.items {
+            draw_item(snapshot, item);
+        }
+        if grouped {
+            snapshot.pop();
         }
     }
 }

@@ -24,7 +24,7 @@ const SIZE_NEAR: f32 = 0.50;
 const SIZE_FAR: f32 = 0.24;
 /// White border, as a fraction of the card's longest side.
 const BORDER: f32 = 0.035;
-/// Opacity of the farthest cards (they melt into the background).
+/// How visible the farthest cards are (the rest is background-coloured fog).
 const OPACITY_FAR: f32 = 0.55;
 /// Cards that appear in the middle of the screen fade in over this long.
 const FADE_IN: f64 = 1.2;
@@ -172,7 +172,8 @@ impl Floating {
         }
         let window = Rect::new(frame.x + border, frame.y + border, w, h);
         let d = card.depth;
-        let opacity = (OPACITY_FAR + (1.0 - OPACITY_FAR) * d) * fade_in(now, card.born, FADE_IN);
+        // Far cards melt into the background.
+        let fog = (1.0 - d) * (1.0 - OPACITY_FAR);
         let framed = FramedPhoto {
             photo: &card.photo,
             frame,
@@ -181,14 +182,16 @@ impl Floating {
             rotation: card.tilt.0 + (card.tilt.1 - card.tilt.0) * t,
             scale: 1.0,
             offset: (0.0, 0.0),
-            opacity,
             shadow: Some(Shadow::soft(8.0 + 22.0 * d, 3.0 + 10.0 * d, 0.55)),
             tint: None,
+            fog: Some(gdk::RGBA::new(
+                BACKGROUND.red(),
+                BACKGROUND.green(),
+                BACKGROUND.blue(),
+                fog,
+            )),
         };
-        let layer = scene.push_layer(1.0, None);
-        for item in framed.items() {
-            layer.push(item);
-        }
+        framed.draw(scene, fade_in(now, card.born, FADE_IN));
     }
 }
 
