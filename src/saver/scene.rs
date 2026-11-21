@@ -100,14 +100,17 @@ impl Shadow {
 /// One thing to draw.
 ///
 /// Drawing order: `transform` is applied (in viewport coordinates, origin
-/// top-left), then the shadow, then the content stretched to `rect`, all at
-/// `opacity`.
+/// top-left), then `clip`, then the shadow, then the content stretched to
+/// `rect`, all at `opacity`.
 #[derive(Debug, Clone)]
 pub struct SceneItem {
     pub content: Content,
     /// Destination rectangle, logical pixels, before `transform`.
     pub rect: Rect,
     pub transform: Option<gsk::Transform>,
+    /// Only this part is drawn (same coordinates as `rect`), e.g. a
+    /// cover-fitted photo inside its tile.
+    pub clip: Option<Rect>,
     /// `0..=1`, multiplied with the layer's opacity.
     pub opacity: f32,
     pub shadow: Option<Shadow>,
@@ -130,6 +133,7 @@ impl SceneItem {
             content,
             rect,
             transform: None,
+            clip: None,
             opacity: 1.0,
             shadow: None,
             filter: ScalingFilter::Linear,
@@ -143,6 +147,11 @@ impl SceneItem {
 
     pub fn transform(mut self, transform: gsk::Transform) -> Self {
         self.transform = Some(transform);
+        self
+    }
+
+    pub fn clip(mut self, clip: Rect) -> Self {
+        self.clip = Some(clip);
         self
     }
 

@@ -176,6 +176,155 @@ pub fn pan_zoom_rect(
     Rect::new(x, y, w, h)
 }
 
+/// Most photos a [`panel_layout`] puts on screen at once.
+pub const MAX_PANEL_PHOTOS: usize = 4;
+
+/// Extra cost per additional photo in a panel, so one photo wins unless
+/// more photos clearly crop less.
+const PANEL_PHOTO_PENALTY: f32 = 0.04;
+
+/// Whether a panel's photos sit side by side or stacked.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PanelDirection {
+    /// Side by side, each one full height (portraits on a wide screen).
+    Columns,
+    /// Stacked, each one full width (panoramas).
+    Rows,
+}
+
+/// Photos that fill a viewport together, without bars.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Panel {
+    pub direction: PanelDirection,
+    /// Indices (into the `aspects` given to [`panel_layout`]) of the photos
+    /// used, in order; always starts with 0.
+    pub photos: Vec<usize>,
+    /// One box per photo used, tiling the viewport exactly. Each photo is
+    /// cover-fitted into its box.
+    pub rects: Vec<Rect>,
+    /// Fraction of each photo cropped away (the same for all of them).
+    pub crop: f32,
+}
+
+/// Width of the thin separator between the photos of a panel, for a
+/// viewport `height` logical pixels tall (~3 px on a 1080p screen).
+pub fn panel_gap(height: f32) -> f32 {
+    (height * 0.0028).max(2.0)
+}
+
+/// Shrinks a panel `tile` by half of `gap` on every side it shares with
+/// another tile (sides on the edge of `viewport` stay put), so neighbouring
+/// photos are separated by a `gap`-wide line of background.
+pub fn inset_tile(tile: Rect, viewport: Rect, gap: f32) -> Rect {
+    const EPS: f32 = 0.5;
+    let half = gap / 2.0;
+    let left = if tile.x > viewport.x + EPS { half } else { 0.0 };
+    let top = if tile.y > viewport.y + EPS { half } else { 0.0 };
+    let right = if tile.right() < viewport.right() - EPS {
+        half
+    } else {
+        0.0
+    };
+    let bottom = if tile.bottom() < viewport.bottom() - EPS {
+        half
+    } else {
+        0.0
+    };
+    Rect::new(
+        tile.x + left,
+        tile.y + top,
+        (tile.width - left - right).max(0.0),
+        (tile.height - top - bottom).max(0.0),
+    )
+}
+
+/// At most this many candidates are considered by [`panel_layout`].
+const MAX_PANEL_CANDIDATES: usize = 8;
+
+/// Fills `viewport` with photo 0 of `aspects` (width / height) plus up to
+/// `max − 1` partners picked from the following ones, side by side or
+/// stacked, choosing whatever crops the photos least (with a small
+/// preference for fewer photos). Photo 0 always comes first, so the show
+/// keeps its order; partners keep their relative order.
+///
+/// Boxes are proportional to the photos' aspect ratios, so every photo is
+/// cropped by the same small fraction and no black bars are left. `None` if
+/// there are no photos, photo 0 has no valid size, or the viewport is empty.
+pub fn panel_layout(aspects: &[f32], viewport: Rect, max: usize) -> Option<Panel> {
+    if viewport.width <= 0.0 || viewport.height <= 0.0 {
+        return None;
+    }
+    let valid = |a: f32| a.is_finite() && a > 0.0;
+    if !aspects.first().is_some_and(|a| valid(*a)) {
+        return None;
+    }
+    let screen = viewport.width / viewport.height;
+    let candidates = aspects.len().min(MAX_PANEL_CANDIDATES);
+    let mut best: Option<(f32, Vec<usize>, PanelDirection, f32)> = None;
+    // Every subset that contains photo 0 (bit 0 always set).
+    for mask in (1u32..(1 << candidates)).step_by(2) {
+        let photos: Vec<usize> = (0..candidates).filter(|i| mask & (1 << i) != 0).collect();
+        if photos.len() > max.max(1) || photos.iter().any(|&i| !valid(aspects[i])) {
+            continue;
+        }
+        let wide: f32 = photos.iter().map(|&i| aspects[i]).sum();
+        let tall: f32 = photos.iter().map(|&i| 1.0 / aspects[i]).sum();
+        for direction in [PanelDirection::Columns, PanelDirection::Rows] {
+            if photos.len() == 1 && direction == PanelDirection::Rows {
+                continue; // Same as one column.
+            }
+            // How much wider than the screen the photos are, side by side
+            // at full height (or stacked at full width).
+            let ratio = match direction {
+                PanelDirection::Columns => wide / screen,
+                PanelDirection::Rows => screen * tall,
+            };
+            let crop = 1.0 - ratio.min(1.0 / ratio);
+            let score = crop + PANEL_PHOTO_PENALTY * (photos.len() - 1) as f32;
+            if best.as_ref().is_none_or(|(s, ..)| score < *s - 1e-6) {
+                best = Some((score, photos.clone(), direction, crop));
+            }
+        }
+    }
+    let (_, photos, direction, crop) = best?;
+    let count = photos.len();
+    let mut rects = Vec::with_capacity(count);
+    match direction {
+        PanelDirection::Columns => {
+            let total: f32 = photos.iter().map(|&i| aspects[i]).sum();
+            let mut x = viewport.x;
+            for (n, &i) in photos.iter().enumerate() {
+                let right = if n + 1 == count {
+                    viewport.right()
+                } else {
+                    x + viewport.width * aspects[i] / total
+                };
+                rects.push(Rect::new(x, viewport.y, right - x, viewport.height));
+                x = right;
+            }
+        }
+        PanelDirection::Rows => {
+            let total: f32 = photos.iter().map(|&i| 1.0 / aspects[i]).sum();
+            let mut y = viewport.y;
+            for (n, &i) in photos.iter().enumerate() {
+                let bottom = if n + 1 == count {
+                    viewport.bottom()
+                } else {
+                    y + viewport.height * (1.0 / aspects[i]) / total
+                };
+                rects.push(Rect::new(viewport.x, y, viewport.width, bottom - y));
+                y = bottom;
+            }
+        }
+    }
+    Some(Panel {
+        direction,
+        photos,
+        rects,
+        crop,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -289,5 +438,101 @@ mod tests {
         assert!(approx(r.right(), 1000.0));
         let r = pan_zoom_rect(2000.0, 1000.0, vp, 1.0, -1.0, 0.0);
         assert!(approx(r.x, 0.0));
+    }
+
+    fn assert_tiles(panel: &Panel, vp: Rect) {
+        let area: f32 = panel.rects.iter().map(|r| r.width * r.height).sum();
+        assert!((area - vp.width * vp.height).abs() < 1.0, "{panel:?}");
+        for r in &panel.rects {
+            assert!(vp.contains_rect(r), "{r:?}");
+        }
+    }
+
+    #[test]
+    fn panel_single_photo_for_matching_aspect() {
+        let vp = Rect::from_size(1920.0, 1080.0);
+        let p = panel_layout(&[16.0 / 9.0, 0.6, 0.6], vp, MAX_PANEL_PHOTOS).unwrap();
+        assert_eq!(p.rects, vec![vp]);
+        assert!(p.crop < 1e-3);
+        // A 3:2 photo alone beats chopping it into columns.
+        let p = panel_layout(&[1.5, 1.5, 1.5], vp, MAX_PANEL_PHOTOS).unwrap();
+        assert_eq!(p.rects.len(), 1);
+    }
+
+    #[test]
+    fn panel_portraits_side_by_side() {
+        let vp = Rect::from_size(1920.0, 1080.0);
+        let portrait = 2.0 / 3.0;
+        let p = panel_layout(&[portrait; 4], vp, MAX_PANEL_PHOTOS).unwrap();
+        assert_eq!(p.direction, PanelDirection::Columns);
+        assert_eq!(p.rects.len(), 3);
+        assert!(p.crop < 0.15, "{p:?}");
+        assert_tiles(&p, vp);
+        // Only what is available is used.
+        let p = panel_layout(&[portrait], vp, MAX_PANEL_PHOTOS).unwrap();
+        assert_eq!(p.rects, vec![vp]);
+    }
+
+    #[test]
+    fn panel_panoramas_stacked() {
+        let vp = Rect::new(10.0, 20.0, 1920.0, 1080.0);
+        let p = panel_layout(&[3.5, 3.5, 3.5], vp, MAX_PANEL_PHOTOS).unwrap();
+        assert_eq!(p.direction, PanelDirection::Rows);
+        assert_eq!(p.rects.len(), 2);
+        assert_tiles(&p, vp);
+    }
+
+    #[test]
+    fn panel_mixed_widths_are_proportional() {
+        let vp = Rect::from_size(1000.0, 500.0);
+        let p = panel_layout(&[0.5, 1.0, 0.5], vp, 3).unwrap();
+        assert_eq!(p.rects.len(), 3);
+        assert!(approx(p.rects[0].width, 250.0));
+        assert!(approx(p.rects[1].width, 500.0));
+        assert!(approx(p.rects[2].right(), 1000.0));
+        assert!(p.crop < 1e-3);
+    }
+
+    #[test]
+    fn panel_degenerate_input() {
+        let vp = Rect::from_size(1920.0, 1080.0);
+        assert!(panel_layout(&[], vp, 4).is_none());
+        assert!(panel_layout(&[1.0], Rect::from_size(0.0, 10.0), 4).is_none());
+        assert!(panel_layout(&[0.0], vp, 4).is_none());
+        // Broken partners are skipped; a broken first photo gives nothing.
+        let p = panel_layout(&[0.6, f32::NAN, 0.6], vp, 4).unwrap();
+        assert_eq!(p.photos, vec![0, 2]);
+        assert!(panel_layout(&[f32::NAN, 0.6], vp, 4).is_none());
+    }
+
+    #[test]
+    fn tiles_are_separated_inside_only() {
+        let vp = Rect::from_size(1000.0, 500.0);
+        let left = inset_tile(Rect::new(0.0, 0.0, 400.0, 500.0), vp, 4.0);
+        let middle = inset_tile(Rect::new(400.0, 0.0, 300.0, 500.0), vp, 4.0);
+        let right = inset_tile(Rect::new(700.0, 0.0, 300.0, 500.0), vp, 4.0);
+        assert_eq!(left, Rect::new(0.0, 0.0, 398.0, 500.0));
+        assert_eq!(middle, Rect::new(402.0, 0.0, 296.0, 500.0));
+        assert_eq!(right, Rect::new(702.0, 0.0, 298.0, 500.0));
+        // A single full-screen tile is untouched.
+        assert_eq!(inset_tile(vp, vp, 4.0), vp);
+        assert_eq!(panel_gap(1080.0).round(), 3.0);
+        assert_eq!(panel_gap(100.0), 2.0);
+    }
+
+    #[test]
+    fn panel_picks_matching_partners() {
+        let vp = Rect::from_size(1920.0, 1080.0);
+        let wide = 16.0 / 9.0;
+        // A portrait waits for other portraits instead of cropping the
+        // landscapes queued right after it.
+        let p = panel_layout(&[0.5, wide, wide, 0.55, 0.6], vp, MAX_PANEL_PHOTOS).unwrap();
+        assert_eq!(p.photos[0], 0);
+        assert!(p.photos.iter().all(|&i| i != 1 && i != 2), "{p:?}");
+        assert!(p.crop < 0.1, "{p:?}");
+        assert_tiles(&p, vp);
+        // A landscape that already fills the screen goes alone.
+        let p = panel_layout(&[wide, 0.5, 0.5], vp, MAX_PANEL_PHOTOS).unwrap();
+        assert_eq!(p.photos, vec![0]);
     }
 }

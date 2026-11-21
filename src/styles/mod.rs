@@ -56,7 +56,7 @@ mod ken_burns;
 mod slideshow;
 mod windows_photos;
 
-pub use slideshow::{Motion, Slideshow, SlideshowConfig};
+pub use slideshow::{Layout, Motion, Slideshow, SlideshowConfig};
 
 /// A loaded photo, ready to draw.
 #[derive(Debug, Clone)]
@@ -425,6 +425,7 @@ impl StyleRunner {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::saver::geometry::MAX_PANEL_PHOTOS;
     use anyhow::bail;
 
     fn ctx() -> StyleContext {
@@ -482,9 +483,14 @@ mod tests {
 
     #[test]
     fn styles_ask_for_a_first_photo() {
-        for id in [CLASSIC, "ken_burns", "windows_photos"] {
+        // Classic queues enough photos to fill the screen with portraits.
+        let classic = create(CLASSIC, &ctx());
+        assert_eq!(classic.photos_needed(0.0), MAX_PANEL_PHOTOS);
+        assert_eq!(classic.photo_spec(), PhotoSpec::SCREEN_CONTAIN);
+        for id in ["ken_burns", "windows_photos"] {
             let style = create(id, &ctx());
             assert_eq!(style.photos_needed(0.0), 1, "{id}");
+            assert_eq!(style.photo_spec(), PhotoSpec::SCREEN_COVER, "{id}");
         }
     }
 
@@ -549,7 +555,7 @@ mod tests {
             // The half-built scene of the broken style is gone.
             assert!(scene.is_empty());
             assert_eq!(runner.photo_spec(), PhotoSpec::SCREEN_CONTAIN);
-            assert_eq!(runner.photos_needed(0.0), 1);
+            assert_eq!(runner.photos_needed(0.0), MAX_PANEL_PHOTOS);
         }
     }
 

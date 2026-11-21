@@ -1,6 +1,12 @@
-//! One photo at a time with a cross-fade, optionally with a slow pan/zoom.
-//! Shared by Classic, Ken Burns and Photos (Windows 11), which only differ
-//! in their [`SlideshowConfig`].
+//! Slides with a cross-fade, optionally with a slow pan/zoom. Shared by
+//! Classic, Ken Burns and Photos (Windows 11), which only differ in their
+//! [`SlideshowConfig`].
+//!
+//! A slide is one photo, or (with [`Layout::Panels`]) several photos side
+//! by side or stacked so that photos whose shape does not match the screen
+//! fill it without black bars.
+
+use std::collections::VecDeque;
 
 use anyhow::Result;
 use gtk::gdk;
@@ -8,7 +14,7 @@ use rand::RngExt;
 
 use super::{Fit, Photo, PhotoSpec, Scene, SceneItem, Style, StyleContext, Viewport};
 use crate::saver::easing::{lerp, progress, Easing};
-use crate::saver::geometry::{fit_rect, pan_zoom_rect, Rect};
+use crate::saver::geometry::{fit_rect, inset_tile, pan_zoom_rect, panel_gap, panel_layout, Rect};
 
 /// Slow pan and zoom over a cover-fitted photo.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -23,6 +29,17 @@ pub struct Motion {
     pub easing: Easing,
 }
 
+/// How many photos a slide shows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Layout {
+    /// One photo per slide, fitted with [`SlideshowConfig::fit`].
+    Single,
+    /// Up to `max` photos per slide, laid out by
+    /// [`panel_layout`](crate::saver::geometry::panel_layout) and each one
+    /// cover-fitted into its tile: the screen is always filled.
+    Panels { max: usize },
+}
+
 /// Parameters of a [`Slideshow`]. Durations are for medium speed.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct SlideshowConfig {
@@ -33,15 +50,27 @@ pub struct SlideshowConfig {
     /// Seconds of each cross-fade.
     pub fade: f64,
     pub fade_easing: Easing,
+    /// Only used with [`Layout::Single`].
     pub motion: Option<Motion>,
+    pub layout: Layout,
 }
 
 /// Each photo stays a slightly different time (± this fraction), so
 /// monitors drift apart and the rhythm does not feel mechanical.
 const DISPLAY_JITTER: f64 = 0.12;
 
-struct Slide {
+/// With [`Layout::Panels`], how long to wait (seconds) for the queue to fill
+/// before building a slide from fewer photos.
+const WAIT_FOR_MORE: f64 = 1.5;
+
+struct Tile {
     photo: Photo,
+    /// Box as a fraction of the viewport (so a resize keeps the layout).
+    area: Rect,
+}
+
+struct Slide {
+    tiles: Vec<Tile>,
     start: f64,
     /// Seconds this slide is fully visible.
     display: f64,
@@ -59,8 +88,11 @@ pub struct Slideshow {
     current: Option<Slide>,
     /// The slide fading out under `current`.
     previous: Option<Slide>,
-    /// Loaded and waiting for its turn.
-    queued: Option<Photo>,
+    /// Loaded and waiting for their turn.
+    queued: VecDeque<Photo>,
+    /// When the first photo arrived (the first slide waits a moment for
+    /// more with panels).
+    first_arrival: Option<f64>,
     /// Monitor phase (see `StyleContext::phase`), used for the first slide.
     phase: f64,
     shown: u64,
@@ -75,7 +107,8 @@ impl Slideshow {
             fade: config.fade / ctx.speed,
             current: None,
             previous: None,
-            queued: None,
+            queued: VecDeque::new(),
+            first_arrival: None,
             phase: ctx.phase,
             shown: 0,
         }
@@ -86,7 +119,78 @@ impl Slideshow {
         Ok(Box::new(Self::new(config, ctx)))
     }
 
-    fn slide(&mut self, photo: Photo, start: f64) -> Slide {
+    /// Photos kept in the queue.
+    fn capacity(&self) -> usize {
+        match self.config.layout {
+            Layout::Single => 1,
+            Layout::Panels { max } => max.max(1),
+        }
+    }
+
+    /// Takes the photos of the next slide from the queue.
+    fn take_tiles(&mut self) -> Vec<Tile> {
+        let whole = Rect::from_size(1.0, 1.0);
+        let Layout::Panels { max } = self.config.layout else {
+            return self
+                .queued
+                .pop_front()
+                .map(|photo| Tile { photo, area: whole })
+                .into_iter()
+                .collect();
+        };
+        // The same photo twice on screen looks broken (it happens when the
+        // source has fewer photos than the queue): hide repeats from the
+        // layout by giving them no valid size.
+        let aspects: Vec<f32> = self
+            .queued
+            .iter()
+            .enumerate()
+            .map(|(i, photo)| {
+                let repeat = self.queued.iter().take(i).any(|p| p.path == photo.path);
+                if repeat {
+                    f32::NAN
+                } else {
+                    photo.width() / photo.height()
+                }
+            })
+            .collect();
+        let viewport = self.viewport.rect();
+        let Some(panel) = panel_layout(&aspects, viewport, max) else {
+            return self
+                .queued
+                .pop_front()
+                .map(|photo| Tile { photo, area: whole })
+                .into_iter()
+                .collect();
+        };
+        if panel.photos.len() > 1 {
+            log::debug!(
+                "{}: {} photos ({:?}), {:.0}% cropped",
+                self.config.id,
+                panel.photos.len(),
+                panel.direction,
+                panel.crop * 100.0
+            );
+        }
+        let mut tiles = Vec::with_capacity(panel.photos.len());
+        // Remove from the back so the earlier indices stay valid.
+        for (&index, rect) in panel.photos.iter().zip(&panel.rects).rev() {
+            let Some(photo) = self.queued.remove(index) else {
+                continue;
+            };
+            let area = Rect::new(
+                rect.x / viewport.width,
+                rect.y / viewport.height,
+                rect.width / viewport.width,
+                rect.height / viewport.height,
+            );
+            tiles.push(Tile { photo, area });
+        }
+        tiles.reverse();
+        tiles
+    }
+
+    fn slide(&mut self, tiles: Vec<Tile>, start: f64) -> Slide {
         let mut rng = rand::rng();
         let mut display =
             self.display * rng.random_range(1.0 - DISPLAY_JITTER..=1.0 + DISPLAY_JITTER);
@@ -115,7 +219,7 @@ impl Slideshow {
             }
         };
         Slide {
-            photo,
+            tiles,
             start,
             display,
             zoom,
@@ -124,13 +228,36 @@ impl Slideshow {
         }
     }
 
-    /// Where `slide` is drawn at `now`.
-    fn rect(&self, slide: &Slide, now: f64) -> Rect {
+    /// Pushes the items of `slide` at `now` into `layer`.
+    fn draw(&self, slide: &Slide, now: f64, layer: &mut crate::saver::scene::Layer) {
         let viewport = self.viewport.rect();
-        let (w, h) = (slide.photo.width(), slide.photo.height());
-        match self.config.motion {
-            None => fit_rect(w, h, viewport, self.config.fit),
-            Some(motion) => {
+        let gap = panel_gap(viewport.height);
+        for tile in &slide.tiles {
+            let tile_box = Rect::new(
+                tile.area.x * viewport.width,
+                tile.area.y * viewport.height,
+                tile.area.width * viewport.width,
+                tile.area.height * viewport.height,
+            );
+            // A thin line of background between photos that share a slide.
+            let tile_box = inset_tile(tile_box, viewport, gap);
+            let rect = self.rect(slide, &tile.photo, tile_box, now);
+            let mut item = SceneItem::texture(&tile.photo.texture, rect);
+            if slide.tiles.len() > 1 {
+                item = item.clip(tile_box);
+            }
+            layer.push(item);
+        }
+    }
+
+    /// Where `photo` of `slide` is drawn at `now`, inside `tile_box`.
+    fn rect(&self, slide: &Slide, photo: &Photo, tile_box: Rect, now: f64) -> Rect {
+        let viewport = tile_box;
+        let (w, h) = (photo.width(), photo.height());
+        match (self.config.layout, self.config.motion) {
+            (Layout::Panels { .. }, _) => fit_rect(w, h, viewport, Fit::Cover),
+            (Layout::Single, None) => fit_rect(w, h, viewport, self.config.fit),
+            (Layout::Single, Some(motion)) => {
                 // The motion spans the fade in, the display and the fade out.
                 let duration = slide.display + 2.0 * self.fade;
                 let t = motion.easing.apply(progress(now, slide.start, duration));
@@ -154,20 +281,26 @@ impl Style for Slideshow {
     }
 
     fn photo_spec(&self) -> PhotoSpec {
-        PhotoSpec {
-            fit: self.config.fit,
-            scale: 1.0,
+        match self.config.layout {
+            // Whole photos at screen size: a portrait in a column still gets
+            // the full screen height.
+            Layout::Panels { .. } => PhotoSpec::SCREEN_CONTAIN,
+            Layout::Single => PhotoSpec {
+                fit: self.config.fit,
+                scale: 1.0,
+            },
         }
     }
 
     fn photos_needed(&self, _now: f64) -> usize {
-        usize::from(self.queued.is_none())
+        self.capacity().saturating_sub(self.queued.len())
     }
 
-    fn on_photo(&mut self, photo: Photo, _now: f64) -> Result<()> {
+    fn on_photo(&mut self, photo: Photo, now: f64) -> Result<()> {
         // Extra photos (e.g. after a fallback) are dropped.
-        if self.queued.is_none() {
-            self.queued = Some(photo);
+        if self.queued.len() < self.capacity() {
+            self.queued.push_back(photo);
+            self.first_arrival.get_or_insert(now);
         }
         Ok(())
     }
@@ -175,17 +308,19 @@ impl Style for Slideshow {
     fn advance(&mut self, now: f64, scene: &mut Scene) -> Result<()> {
         // The first photo fades in from black; the next ones cross-fade once
         // the current one has been shown long enough.
-        let due = match &self.current {
-            None => true,
-            Some(current) => {
-                self.previous.is_none() && now >= current.start + self.fade + current.display
-            }
+        let due_at = match &self.current {
+            None => self.first_arrival,
+            Some(_) if self.previous.is_some() => None,
+            Some(current) => Some(current.start + self.fade + current.display),
         };
-        if due {
-            if let Some(photo) = self.queued.take() {
-                let next = self.slide(photo, now);
-                self.previous = self.current.replace(next);
-            }
+        let ready = !self.queued.is_empty()
+            && due_at.is_some_and(|due| {
+                now >= due && (self.queued.len() >= self.capacity() || now >= due + WAIT_FOR_MORE)
+            });
+        if ready {
+            let tiles = self.take_tiles();
+            let next = self.slide(tiles, now);
+            self.previous = self.current.replace(next);
         }
         if let (Some(_), Some(current)) = (&self.previous, &self.current) {
             if now >= current.start + self.fade {
@@ -196,8 +331,7 @@ impl Style for Slideshow {
         scene.clear();
         scene.background = gdk::RGBA::BLACK;
         if let Some(previous) = &self.previous {
-            let rect = self.rect(previous, now);
-            scene.push_item(SceneItem::texture(&previous.photo.texture, rect));
+            self.draw(previous, now, scene.push_layer(1.0, None));
         }
         if let Some(current) = &self.current {
             let t = self
@@ -207,10 +341,7 @@ impl Style for Slideshow {
             // Inside the group, the black fill hides the outgoing photo where
             // the incoming one is letterboxed: a true cross-fade.
             let fill = self.previous.as_ref().map(|_| scene.background);
-            let rect = self.rect(current, now);
-            scene
-                .push_layer(t, fill)
-                .push(SceneItem::texture(&current.photo.texture, rect));
+            self.draw(current, now, scene.push_layer(t, fill));
         }
         Ok(())
     }

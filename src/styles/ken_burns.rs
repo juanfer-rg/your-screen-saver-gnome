@@ -3,7 +3,7 @@
 
 use anyhow::Result;
 
-use super::{Easing, Fit, Motion, Slideshow, SlideshowConfig, Style, StyleContext};
+use super::{Easing, Fit, Layout, Motion, Slideshow, SlideshowConfig, Style, StyleContext};
 
 pub const CONFIG: SlideshowConfig = SlideshowConfig {
     id: "ken_burns",
@@ -17,6 +17,7 @@ pub const CONFIG: SlideshowConfig = SlideshowConfig {
         pan: 0.9,
         easing: Easing::Linear,
     }),
+    layout: Layout::Single,
 };
 
 pub fn new(ctx: &StyleContext) -> Result<Box<dyn Style>> {

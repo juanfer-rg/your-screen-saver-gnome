@@ -126,6 +126,9 @@ fn draw_item(snapshot: &gtk::Snapshot, item: &SceneItem) {
     if let Some(transform) = &item.transform {
         snapshot.transform(Some(transform));
     }
+    if let Some(clip) = &item.clip {
+        snapshot.push_clip(&clip.to_graphene());
+    }
     let faded = item.opacity < 1.0;
     if faded {
         snapshot.push_opacity(f64::from(item.opacity));
@@ -146,6 +149,9 @@ fn draw_item(snapshot: &gtk::Snapshot, item: &SceneItem) {
         Content::Color(color) => snapshot.append_color(color, &rect),
     }
     if faded {
+        snapshot.pop();
+    }
+    if item.clip.is_some() {
         snapshot.pop();
     }
     snapshot.restore();
