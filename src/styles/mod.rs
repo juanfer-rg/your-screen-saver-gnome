@@ -483,14 +483,18 @@ mod tests {
 
     #[test]
     fn styles_ask_for_a_first_photo() {
-        // Classic queues enough photos to fill the screen with portraits.
+        // Every slideshow queues enough photos to fill the screen with
+        // portraits.
         let classic = create(CLASSIC, &ctx());
         assert_eq!(classic.photos_needed(0.0), MAX_PANEL_PHOTOS);
         assert_eq!(classic.photo_spec(), PhotoSpec::SCREEN_CONTAIN);
         for id in ["ken_burns", "windows_photos"] {
             let style = create(id, &ctx());
-            assert_eq!(style.photos_needed(0.0), 1, "{id}");
-            assert_eq!(style.photo_spec(), PhotoSpec::SCREEN_COVER, "{id}");
+            assert_eq!(style.photos_needed(0.0), MAX_PANEL_PHOTOS, "{id}");
+            let spec = style.photo_spec();
+            // Whole photos, a bit larger than the screen for the zoom.
+            assert_eq!(spec.fit, Fit::Contain, "{id}");
+            assert!(spec.scale > 1.0 && spec.scale <= 1.15, "{id}: {spec:?}");
         }
     }
 

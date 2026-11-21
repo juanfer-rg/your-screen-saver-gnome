@@ -1,7 +1,11 @@
 //! Ken Burns: screen-filling photos with a slow zoom (1.0 ↔ 1.15) and a
-//! random pan, cross-faded.
+//! random pan, cross-faded. Portraits and panoramas share the slide with
+//! other photos (each one moving inside its own tile) instead of being
+//! cropped hard.
 
 use anyhow::Result;
+
+use crate::saver::geometry::MAX_PANEL_PHOTOS;
 
 use super::{Easing, Fit, Layout, Motion, Slideshow, SlideshowConfig, Style, StyleContext};
 
@@ -17,7 +21,9 @@ pub const CONFIG: SlideshowConfig = SlideshowConfig {
         pan: 0.9,
         easing: Easing::Linear,
     }),
-    layout: Layout::Single,
+    layout: Layout::Panels {
+        max: MAX_PANEL_PHOTOS,
+    },
 };
 
 pub fn new(ctx: &StyleContext) -> Result<Box<dyn Style>> {

@@ -1,7 +1,10 @@
 //! Photos (Windows 11): screen-filling photos with a long cross-fade and a
-//! gentle, eased pan/zoom.
+//! gentle, eased pan/zoom. Portraits and panoramas share the slide with
+//! other photos, like in Classic.
 
 use anyhow::Result;
+
+use crate::saver::geometry::MAX_PANEL_PHOTOS;
 
 use super::{Easing, Fit, Layout, Motion, Slideshow, SlideshowConfig, Style, StyleContext};
 
@@ -17,7 +20,9 @@ pub const CONFIG: SlideshowConfig = SlideshowConfig {
         pan: 0.5,
         easing: Easing::InOutSine,
     }),
-    layout: Layout::Single,
+    layout: Layout::Panels {
+        max: MAX_PANEL_PHOTOS,
+    },
 };
 
 pub fn new(ctx: &StyleContext) -> Result<Box<dyn Style>> {

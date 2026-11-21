@@ -50,7 +50,7 @@ pub struct SlideshowConfig {
     /// Seconds of each cross-fade.
     pub fade: f64,
     pub fade_easing: Easing,
-    /// Only used with [`Layout::Single`].
+    /// Applied to every photo of a slide (each one moves inside its tile).
     pub motion: Option<Motion>,
     pub layout: Layout,
 }
@@ -63,10 +63,59 @@ const DISPLAY_JITTER: f64 = 0.12;
 /// before building a slide from fewer photos.
 const WAIT_FOR_MORE: f64 = 1.5;
 
+/// Pan/zoom path of one photo (still when `zoom` is `(1, 1)` and there is
+/// no pan).
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Drift {
+    zoom: (f32, f32),
+    pan_from: (f32, f32),
+    pan_to: (f32, f32),
+}
+
+impl Drift {
+    const STILL: Self = Self {
+        zoom: (1.0, 1.0),
+        pan_from: (0.0, 0.0),
+        pan_to: (0.0, 0.0),
+    };
+
+    fn random(motion: &Motion) -> Self {
+        let mut rng = rand::rng();
+        let zoom = if rng.random_bool(0.5) {
+            (motion.zoom_min, motion.zoom_max)
+        } else {
+            (motion.zoom_max, motion.zoom_min)
+        };
+        // Start somewhere, end roughly on the opposite side.
+        let mut point = || rng.random_range(-1.0f32..=1.0) * motion.pan;
+        let from = (point(), point());
+        let to = (
+            (-from.0 + point() * 0.3).clamp(-motion.pan, motion.pan),
+            (-from.1 + point() * 0.3).clamp(-motion.pan, motion.pan),
+        );
+        Self {
+            zoom,
+            pan_from: from,
+            pan_to: to,
+        }
+    }
+}
+
 struct Tile {
     photo: Photo,
     /// Box as a fraction of the viewport (so a resize keeps the layout).
     area: Rect,
+    drift: Drift,
+}
+
+impl Tile {
+    fn new(photo: Photo, area: Rect) -> Self {
+        Self {
+            photo,
+            area,
+            drift: Drift::STILL,
+        }
+    }
 }
 
 struct Slide {
@@ -74,9 +123,6 @@ struct Slide {
     start: f64,
     /// Seconds this slide is fully visible.
     display: f64,
-    zoom: (f32, f32),
-    pan_from: (f32, f32),
-    pan_to: (f32, f32),
 }
 
 /// The slideshow style. See the module docs.
@@ -134,7 +180,7 @@ impl Slideshow {
             return self
                 .queued
                 .pop_front()
-                .map(|photo| Tile { photo, area: whole })
+                .map(|photo| Tile::new(photo, whole))
                 .into_iter()
                 .collect();
         };
@@ -159,7 +205,7 @@ impl Slideshow {
             return self
                 .queued
                 .pop_front()
-                .map(|photo| Tile { photo, area: whole })
+                .map(|photo| Tile::new(photo, whole))
                 .into_iter()
                 .collect();
         };
@@ -184,13 +230,13 @@ impl Slideshow {
                 rect.width / viewport.width,
                 rect.height / viewport.height,
             );
-            tiles.push(Tile { photo, area });
+            tiles.push(Tile::new(photo, area));
         }
         tiles.reverse();
         tiles
     }
 
-    fn slide(&mut self, tiles: Vec<Tile>, start: f64) -> Slide {
+    fn slide(&mut self, mut tiles: Vec<Tile>, start: f64) -> Slide {
         let mut rng = rand::rng();
         let mut display =
             self.display * rng.random_range(1.0 - DISPLAY_JITTER..=1.0 + DISPLAY_JITTER);
@@ -200,31 +246,16 @@ impl Slideshow {
             display *= 0.5 + self.phase;
         }
         self.shown += 1;
-        let (zoom, pan_from, pan_to) = match self.config.motion {
-            None => ((1.0, 1.0), (0.0, 0.0), (0.0, 0.0)),
-            Some(motion) => {
-                let zoom = if rng.random_bool(0.5) {
-                    (motion.zoom_min, motion.zoom_max)
-                } else {
-                    (motion.zoom_max, motion.zoom_min)
-                };
-                // Start somewhere, end roughly on the opposite side.
-                let mut point = || rng.random_range(-1.0f32..=1.0) * motion.pan;
-                let from = (point(), point());
-                let to = (
-                    (-from.0 + point() * 0.3).clamp(-motion.pan, motion.pan),
-                    (-from.1 + point() * 0.3).clamp(-motion.pan, motion.pan),
-                );
-                (zoom, from, to)
+        if let Some(motion) = &self.config.motion {
+            // Each photo of the slide moves on its own.
+            for tile in &mut tiles {
+                tile.drift = Drift::random(motion);
             }
-        };
+        }
         Slide {
             tiles,
             start,
             display,
-            zoom,
-            pan_from,
-            pan_to,
         }
     }
 
@@ -241,7 +272,7 @@ impl Slideshow {
             );
             // A thin line of background between photos that share a slide.
             let tile_box = inset_tile(tile_box, viewport, gap);
-            let rect = self.rect(slide, &tile.photo, tile_box, now);
+            let rect = self.rect(slide, tile, tile_box, now);
             let mut item = SceneItem::texture(&tile.photo.texture, rect);
             if slide.tiles.len() > 1 {
                 item = item.clip(tile_box);
@@ -250,14 +281,15 @@ impl Slideshow {
         }
     }
 
-    /// Where `photo` of `slide` is drawn at `now`, inside `tile_box`.
-    fn rect(&self, slide: &Slide, photo: &Photo, tile_box: Rect, now: f64) -> Rect {
+    /// Where the photo of `tile` is drawn at `now`, inside `tile_box`.
+    fn rect(&self, slide: &Slide, tile: &Tile, tile_box: Rect, now: f64) -> Rect {
         let viewport = tile_box;
-        let (w, h) = (photo.width(), photo.height());
+        let (w, h) = (tile.photo.width(), tile.photo.height());
+        let drift = &tile.drift;
         match (self.config.layout, self.config.motion) {
-            (Layout::Panels { .. }, _) => fit_rect(w, h, viewport, Fit::Cover),
+            (Layout::Panels { .. }, None) => fit_rect(w, h, viewport, Fit::Cover),
             (Layout::Single, None) => fit_rect(w, h, viewport, self.config.fit),
-            (Layout::Single, Some(motion)) => {
+            (_, Some(motion)) => {
                 // The motion spans the fade in, the display and the fade out.
                 let duration = slide.display + 2.0 * self.fade;
                 let t = motion.easing.apply(progress(now, slide.start, duration));
@@ -266,9 +298,9 @@ impl Slideshow {
                     w,
                     h,
                     viewport,
-                    f(slide.zoom.0, slide.zoom.1),
-                    f(slide.pan_from.0, slide.pan_to.0),
-                    f(slide.pan_from.1, slide.pan_to.1),
+                    f(drift.zoom.0, drift.zoom.1),
+                    f(drift.pan_from.0, drift.pan_to.0),
+                    f(drift.pan_from.1, drift.pan_to.1),
                 )
             }
         }
@@ -282,9 +314,12 @@ impl Style for Slideshow {
 
     fn photo_spec(&self) -> PhotoSpec {
         match self.config.layout {
-            // Whole photos at screen size: a portrait in a column still gets
-            // the full screen height.
-            Layout::Panels { .. } => PhotoSpec::SCREEN_CONTAIN,
+            // Whole photos at screen size (a portrait in a column still gets
+            // the full screen height), a bit larger when they zoom in.
+            Layout::Panels { .. } => PhotoSpec {
+                fit: Fit::Contain,
+                scale: self.config.motion.map_or(1.0, |m| m.zoom_max.max(1.0)),
+            },
             Layout::Single => PhotoSpec {
                 fit: self.config.fit,
                 scale: 1.0,
