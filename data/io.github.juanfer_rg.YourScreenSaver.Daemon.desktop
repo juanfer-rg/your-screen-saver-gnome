@@ -1,0 +1,19 @@
+# Fallback autostart for GNOME sessions not managed by systemd
+# (gnome-session --builtin). Under systemd (every supported distro) the
+# yourscreensaver.service user unit starts the daemon instead:
+# systemd-xdg-autostart-generator skips files that set
+# X-GNOME-Autostart-Phase, and gnome-session hides them with
+# X-GNOME-HiddenUnderSystemd. If both ever run, the second daemon finds the
+# D-Bus name io.github.juanfer_rg.YourScreenSaver.Daemon taken and exits.
+[Desktop Entry]
+Type=Application
+Name=YourScreenSaver daemon
+Comment=Starts the photo screensaver after a period of inactivity
+Exec=yourscreensaver daemon
+TryExec=yourscreensaver
+Icon=io.github.juanfer_rg.YourScreenSaver
+NoDisplay=true
+OnlyShowIn=GNOME;
+X-GNOME-Autostart-Phase=Applications
+X-GNOME-HiddenUnderSystemd=true
+X-GNOME-Autostart-enabled=true

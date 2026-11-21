@@ -8,12 +8,16 @@ POT         := po/$(DOMAIN).pot
 LINGUAS     := $(shell grep -v '^\#' po/LINGUAS)
 POTFILES    := $(shell grep -v '^\#' po/POTFILES)
 STYLE       ?=
+EXT_UUID    := yourscreensaver-helper@juanfer-rg.github.io
+EXT_DIR     := $(HOME)/.local/share/gnome-shell/extensions/$(EXT_UUID)
+UNIT        := yourscreensaver.service
 
 # Development runs use the schema compiled in data/ and the .mo files in target/locale,
 # so nothing has to be installed system-wide.
 DEV_ENV     := GSETTINGS_SCHEMA_DIR=$(CURDIR)/data YOURSCREENSAVER_LOCALEDIR=$(LOCALE_DIR)
 
-.PHONY: build run preview daemon test lint fmt schemas install-dev uninstall-dev pot po mo clean
+.PHONY: build run preview daemon test lint ext-lint fmt schemas install-dev uninstall-dev ext-enable ext-disable \
+	logs pot po mo clean
 
 build:
 	cargo build
@@ -26,6 +30,8 @@ run: schemas mo
 preview: schemas mo
 	$(DEV_ENV) cargo run -- preview $(if $(STYLE),--style $(STYLE))
 
+## Run the idle daemon in the foreground with the dev schema (Ctrl+C to stop).
+## Only one daemon runs per session: stop the service first if it is running.
 daemon: schemas mo
 	$(DEV_ENV) cargo run -- daemon
 
@@ -36,6 +42,12 @@ lint:
 	cargo fmt --check
 	cargo clippy --all-targets -- -D warnings
 
+## Optional: ESLint over the helper extension (helper-extension/eslint.config.js).
+## Uses $(ESLINT) if set, otherwise `npx eslint@9` (downloads it once).
+ESLINT ?= npx --yes eslint@9
+ext-lint:
+	cd helper-extension && $(ESLINT) extension.js
+
 fmt:
 	cargo fmt
 
@@ -43,16 +55,35 @@ fmt:
 schemas:
 	glib-compile-schemas --strict data/
 
-## Install the schema for the current user so plain `cargo run` and gsettings work.
+## Install the schema for the current user so plain `cargo run` and gsettings work,
+## and symlink the helper extension into ~/.local/share/gnome-shell/extensions.
 install-dev:
 	@mkdir -p $(SCHEMA_DIR)
 	install -m 644 $(SCHEMA) $(SCHEMA_DIR)/
 	glib-compile-schemas $(SCHEMA_DIR)
 	@echo "Schema installed. Try: gsettings list-recursively $(APP_ID)"
+	@mkdir -p $(dir $(EXT_DIR))
+	@if [ -e "$(EXT_DIR)" ] && [ ! -L "$(EXT_DIR)" ]; then \
+		echo "$(EXT_DIR) exists and is not a symlink; remove it first"; exit 1; fi
+	ln -sfn "$(CURDIR)/helper-extension" "$(EXT_DIR)"
+	@echo "Extension linked. On Wayland, log out and back in once, then run: make ext-enable"
 
 uninstall-dev:
 	rm -f $(SCHEMA_DIR)/$(APP_ID).gschema.xml
 	glib-compile-schemas $(SCHEMA_DIR)
+	@if [ -L "$(EXT_DIR)" ]; then rm -f "$(EXT_DIR)"; fi
+
+## Enable the helper extension (GNOME Shell must have seen it: log in again after install-dev).
+ext-enable:
+	gnome-extensions enable $(EXT_UUID)
+	@gnome-extensions info $(EXT_UUID)
+
+ext-disable:
+	gnome-extensions disable $(EXT_UUID)
+
+## Follow the daemon's service and GNOME Shell (the helper extension logs there).
+logs:
+	journalctl --user -f -o short-precise -u $(UNIT) -u 'org.gnome.Shell@*.service'
 
 ## Extract translatable strings into po/yourscreensaver.pot.
 ## xgettext 0.23 has no Rust parser; the C one handles gettext("…") calls fine.

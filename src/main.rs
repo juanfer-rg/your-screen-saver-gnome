@@ -6,7 +6,8 @@ use gettextrs::gettext;
 use gtk::gio;
 use gtk::prelude::*;
 use yourscreensaver::settings::Settings;
-use yourscreensaver::{i18n, saver, APP_ID};
+use yourscreensaver::shell_ext::{self, ShellExtensions};
+use yourscreensaver::{daemon, i18n, saver, APP_ID};
 
 /// macOS-style photo screensaver for GNOME.
 #[derive(Debug, Parser)]
@@ -28,6 +29,12 @@ enum Command {
     },
     /// Open the preferences window (default).
     Prefs,
+    /// Show the state of the helper GNOME Shell extension (keeps the screensaver on top).
+    Helper {
+        /// Enable it through org.gnome.Shell.Extensions.
+        #[arg(long)]
+        enable: bool,
+    },
 }
 
 fn main() -> ExitCode {
@@ -35,6 +42,9 @@ fn main() -> ExitCode {
     i18n::init();
 
     let cli = Cli::parse();
+    if let Some(Command::Helper { enable }) = cli.command {
+        return helper(enable);
+    }
     let settings = match Settings::new() {
         Ok(settings) => settings,
         Err(err) => {
@@ -44,14 +54,9 @@ fn main() -> ExitCode {
     };
 
     match cli.command.unwrap_or(Command::Prefs) {
-        Command::Daemon => {
-            log::info!(
-                "{} (idle-minutes = {})",
-                gettext("The idle daemon is not implemented yet."),
-                settings.idle_minutes()
-            );
-        }
+        Command::Daemon => return daemon::run(settings),
         Command::Preview { style } => return preview(&settings, style),
+        Command::Helper { .. } => unreachable!("handled above"),
         Command::Prefs => {
             log::info!(
                 "{} ({APP_ID})",
@@ -60,6 +65,33 @@ fn main() -> ExitCode {
         }
     }
     ExitCode::SUCCESS
+}
+
+/// `yourscreensaver helper [--enable]`: prints the helper extension's
+/// state (and enables it). Exits with failure if it is not active.
+fn helper(enable: bool) -> ExitCode {
+    let result = zbus::block_on(async {
+        let shell = ShellExtensions::session().await?;
+        if enable {
+            shell.enable_helper().await
+        } else {
+            shell.helper_status().await
+        }
+    });
+    match result {
+        Ok(status) => {
+            println!("{}: {}", shell_ext::HELPER_UUID, status.describe());
+            if status.is_active() {
+                ExitCode::SUCCESS
+            } else {
+                ExitCode::FAILURE
+            }
+        }
+        Err(err) => {
+            log::error!("{err:#}");
+            ExitCode::FAILURE
+        }
+    }
 }
 
 /// `yourscreensaver preview [--style ID]`: shows the screensaver with the
