@@ -49,11 +49,18 @@ use gtk::prelude::*;
 
 pub use crate::saver::easing::Easing;
 pub use crate::saver::geometry::{Fit, Rect};
-pub use crate::saver::scene::{Scene, SceneItem, Shadow, Viewport};
+pub use crate::saver::scene::{FadeMask, Scene, SceneItem, Shadow, Viewport};
 
 mod classic;
+mod common;
+mod floating;
 mod ken_burns;
+mod photo_wall;
+mod reflections;
+mod shifting_tiles;
 mod slideshow;
+mod sliding_panels;
+mod vintage_prints;
 mod windows_photos;
 
 pub use slideshow::{Layout, Motion, Slideshow, SlideshowConfig};
@@ -198,8 +205,8 @@ impl StyleInfo {
 /// The fallback style.
 pub const CLASSIC: &str = "classic";
 
-/// Every style id, in the order the preferences list them. Stage 3 fills in
-/// the reserved ones by adding their constructors here.
+/// Every style id, in the order the preferences list them. A new style id
+/// can be reserved with `constructor: None` (it falls back to Classic).
 static REGISTRY: &[StyleInfo] = &[
     StyleInfo {
         id: CLASSIC,
@@ -210,28 +217,28 @@ static REGISTRY: &[StyleInfo] = &[
         constructor: Some(ken_burns::new),
     },
     StyleInfo {
-        id: "floating",
-        constructor: None,
+        id: floating::ID,
+        constructor: Some(floating::new),
     },
     StyleInfo {
-        id: "reflections",
-        constructor: None,
+        id: reflections::ID,
+        constructor: Some(reflections::new),
     },
     StyleInfo {
-        id: "photo_wall",
-        constructor: None,
+        id: photo_wall::ID,
+        constructor: Some(photo_wall::new),
     },
     StyleInfo {
-        id: "shifting_tiles",
-        constructor: None,
+        id: shifting_tiles::ID,
+        constructor: Some(shifting_tiles::new),
     },
     StyleInfo {
-        id: "vintage_prints",
-        constructor: None,
+        id: vintage_prints::ID,
+        constructor: Some(vintage_prints::new),
     },
     StyleInfo {
-        id: "sliding_panels",
-        constructor: None,
+        id: sliding_panels::ID,
+        constructor: Some(sliding_panels::new),
     },
     StyleInfo {
         id: "windows_photos",
@@ -463,22 +470,28 @@ mod tests {
     }
 
     #[test]
-    fn reserved_and_unknown_fall_back_to_classic() {
-        for id in [
-            "floating",
-            "reflections",
-            "photo_wall",
-            "shifting_tiles",
-            "vintage_prints",
-            "sliding_panels",
-        ] {
-            assert!(!lookup(id).unwrap().is_implemented(), "{id}");
-            assert_eq!(resolve(id), CLASSIC);
-            assert_eq!(create(id, &ctx()).id(), CLASSIC);
+    fn every_style_is_implemented() {
+        for info in registry() {
+            assert!(info.is_implemented(), "{}", info.id);
+            assert_eq!(resolve(info.id), info.id);
+            assert_eq!(create(info.id, &ctx()).id(), info.id);
         }
+    }
+
+    #[test]
+    fn unknown_falls_back_to_classic() {
         assert!(lookup("nope").is_none());
+        assert_eq!(resolve("nope"), CLASSIC);
         assert_eq!(create("nope", &ctx()).id(), CLASSIC);
         assert_eq!(create("", &ctx()).id(), CLASSIC);
+    }
+
+    #[test]
+    fn thumbnail_styles_ask_for_small_textures() {
+        for id in ["floating", "photo_wall", "shifting_tiles", "vintage_prints"] {
+            let spec = create(id, &ctx()).photo_spec();
+            assert!(spec.scale <= 0.56, "{id}: {spec:?}");
+        }
     }
 
     #[test]

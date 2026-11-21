@@ -97,11 +97,36 @@ impl Shadow {
     }
 }
 
+/// An alpha mask along a line: alpha goes linearly from `from` at `start`
+/// to `to` at `end` (and stays at those values beyond them), in the same
+/// coordinates as the item's `rect` (before its transform). Used for the
+/// fading reflections.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct FadeMask {
+    pub start: (f32, f32),
+    pub end: (f32, f32),
+    pub from: f32,
+    pub to: f32,
+}
+
+impl FadeMask {
+    /// Vertical fade from `from` at `y0` to `to` at `y1`.
+    pub fn vertical(y0: f32, y1: f32, from: f32, to: f32) -> Self {
+        Self {
+            start: (0.0, y0),
+            end: (0.0, y1),
+            from: from.clamp(0.0, 1.0),
+            to: to.clamp(0.0, 1.0),
+        }
+    }
+}
+
 /// One thing to draw.
 ///
 /// Drawing order: `transform` is applied (in viewport coordinates, origin
 /// top-left), then `clip`, then the shadow, then the content stretched to
-/// `rect`, all at `opacity`.
+/// `rect`, all at `opacity` and through `mask` (outside the item's clip,
+/// or its rect if it has no clip, a masked item is not drawn).
 #[derive(Debug, Clone)]
 pub struct SceneItem {
     pub content: Content,
@@ -117,6 +142,8 @@ pub struct SceneItem {
     /// Texture filter. `Linear` suits textures pre-scaled to the screen;
     /// `Trilinear` suits thumbnails drawn much smaller than their size.
     pub filter: ScalingFilter,
+    /// Alpha mask (e.g. a reflection fading out).
+    pub mask: Option<FadeMask>,
 }
 
 impl SceneItem {
@@ -137,6 +164,7 @@ impl SceneItem {
             opacity: 1.0,
             shadow: None,
             filter: ScalingFilter::Linear,
+            mask: None,
         }
     }
 
@@ -162,6 +190,11 @@ impl SceneItem {
 
     pub fn filter(mut self, filter: ScalingFilter) -> Self {
         self.filter = filter;
+        self
+    }
+
+    pub fn mask(mut self, mask: FadeMask) -> Self {
+        self.mask = Some(mask);
         self
     }
 }

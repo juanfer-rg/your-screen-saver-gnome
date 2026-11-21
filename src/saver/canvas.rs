@@ -133,6 +133,21 @@ fn draw_item(snapshot: &gtk::Snapshot, item: &SceneItem) {
     if faded {
         snapshot.push_opacity(f64::from(item.opacity));
     }
+    if let Some(mask) = &item.mask {
+        // The mask is recorded first, then the source, each ending at a pop.
+        snapshot.push_mask(gsk::MaskMode::Alpha);
+        let bounds = item.clip.unwrap_or(item.rect).to_graphene();
+        let stop = |offset: f32, alpha: f32| {
+            gsk::ColorStop::new(offset, gdk::RGBA::new(0.0, 0.0, 0.0, alpha))
+        };
+        snapshot.append_linear_gradient(
+            &bounds,
+            &graphene::Point::new(mask.start.0, mask.start.1),
+            &graphene::Point::new(mask.end.0, mask.end.1),
+            &[stop(0.0, mask.from), stop(1.0, mask.to)],
+        );
+        snapshot.pop();
+    }
     if let Some(shadow) = &item.shadow {
         let outline = gsk::RoundedRect::from_rect(rect, 0.0);
         snapshot.append_outset_shadow(
@@ -147,6 +162,9 @@ fn draw_item(snapshot: &gtk::Snapshot, item: &SceneItem) {
     match &item.content {
         Content::Texture(texture) => snapshot.append_scaled_texture(texture, item.filter, &rect),
         Content::Color(color) => snapshot.append_color(color, &rect),
+    }
+    if item.mask.is_some() {
+        snapshot.pop();
     }
     if faded {
         snapshot.pop();
