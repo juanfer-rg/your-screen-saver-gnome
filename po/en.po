@@ -121,3 +121,9 @@ msgstr "The screensaver preview is not implemented yet."
 #: src/main.rs:63
 msgid "The preferences window is not implemented yet."
 msgstr "The preferences window is not implemented yet."
+
+#. Translators: date under the screensaver clock, in GLib strftime format
+#. (g_date_time_format), e.g. "Friday, November 20".
+#: src/saver/clock.rs:98
+msgid "%A, %B %-d"
+msgstr "%A, %B %-d"

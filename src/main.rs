@@ -3,8 +3,10 @@ use std::process::ExitCode;
 use clap::{Parser, Subcommand};
 use gettextrs::gettext;
 
+use gtk::gio;
+use gtk::prelude::*;
 use yourscreensaver::settings::Settings;
-use yourscreensaver::{i18n, APP_ID};
+use yourscreensaver::{i18n, saver, APP_ID};
 
 /// macOS-style photo screensaver for GNOME.
 #[derive(Debug, Parser)]
@@ -49,14 +51,7 @@ fn main() -> ExitCode {
                 settings.idle_minutes()
             );
         }
-        Command::Preview { style } => {
-            let style = style.unwrap_or_else(|| settings.style());
-            log::info!(
-                "{} (style = {style}, source = {:?})",
-                gettext("The screensaver preview is not implemented yet."),
-                settings.photo_source().config
-            );
-        }
+        Command::Preview { style } => return preview(&settings, style),
         Command::Prefs => {
             log::info!(
                 "{} ({APP_ID})",
@@ -65,4 +60,34 @@ fn main() -> ExitCode {
         }
     }
     ExitCode::SUCCESS
+}
+
+/// `yourscreensaver preview [--style ID]`: shows the screensaver with the
+/// current settings (or the given style) and exits when it is dismissed.
+fn preview(settings: &Settings, style: Option<String>) -> ExitCode {
+    let mut config = saver::SaverConfig::from_settings(settings);
+    if let Some(style) = style {
+        config.style = style;
+    }
+    // NON_UNIQUE: a running preferences window (same app id) must not
+    // swallow the preview through D-Bus activation.
+    let app = gtk::Application::builder()
+        .application_id(APP_ID)
+        .flags(gio::ApplicationFlags::NON_UNIQUE)
+        .build();
+    let config = std::cell::RefCell::new(Some(config));
+    app.connect_activate(move |app| {
+        let Some(config) = config.take() else { return };
+        let quit = app.downgrade();
+        saver::run(
+            app,
+            saver::RunOptions::new(config).on_exit(move |_| {
+                if let Some(app) = quit.upgrade() {
+                    app.quit();
+                }
+            }),
+        );
+    });
+    // GTK must not parse our own command line.
+    app.run_with_args::<&str>(&[]).into()
 }

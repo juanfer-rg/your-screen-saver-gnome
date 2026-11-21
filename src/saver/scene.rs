@@ -1,0 +1,281 @@
+//! The retained-per-frame scene a [`Style`](crate::styles::Style) fills and
+//! [`SaverCanvas`](super::canvas::SaverCanvas) draws.
+//!
+//! Model: a background colour plus an ordered list of [`Layer`]s (painted
+//! bottom to top). A layer has a group opacity, an optional full-viewport
+//! fill painted under its items, and a list of [`SceneItem`]s. Group opacity
+//! is what makes a correct cross-fade: the incoming photo goes in a layer
+//! with `fill = background` and `opacity = t`, so the result is exactly
+//! `(1 − t)·old + t·new` even where the two photos do not overlap.
+//!
+//! Styles usually call [`Scene::clear`] at the start of
+//! [`Style::advance`](crate::styles::Style::advance) and rebuild the layers
+//! every frame; the vectors keep their capacity, so this does not allocate.
+//!
+//! Extending (Stage 3): new optional effects are added as fields with a
+//! neutral default plus a builder method on [`SceneItem`] (e.g. a reflection
+//! mask), so existing styles keep compiling.
+
+use gtk::gdk;
+use gtk::gsk;
+
+use super::geometry::Rect;
+
+pub use gsk::ScalingFilter;
+
+/// Logical size of the area a style draws in, plus the device scale.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Viewport {
+    /// Logical (widget) pixels.
+    pub width: f32,
+    pub height: f32,
+    /// Device pixels per logical pixel (may be fractional, e.g. 1.25).
+    pub scale: f64,
+}
+
+impl Viewport {
+    pub const fn new(width: f32, height: f32, scale: f64) -> Self {
+        Self {
+            width,
+            height,
+            scale,
+        }
+    }
+
+    /// The viewport as a rectangle at the origin.
+    pub fn rect(&self) -> Rect {
+        Rect::from_size(self.width, self.height)
+    }
+
+    /// Size in device pixels (what the loader should decode to).
+    pub fn device_size(&self) -> (u32, u32) {
+        let w = (f64::from(self.width) * self.scale).ceil().max(1.0) as u32;
+        let h = (f64::from(self.height) * self.scale).ceil().max(1.0) as u32;
+        (w, h)
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.width <= 0.0 || self.height <= 0.0
+    }
+}
+
+impl Default for Viewport {
+    fn default() -> Self {
+        Self::new(1920.0, 1080.0, 1.0)
+    }
+}
+
+/// What an item paints.
+#[derive(Debug, Clone)]
+pub enum Content {
+    /// A photo (or any texture), stretched to the item's rect.
+    Texture(gdk::Texture),
+    /// A solid colour (frames, borders, placeholders…).
+    Color(gdk::RGBA),
+}
+
+/// A drop shadow painted under an item (outset box shadow of its rect).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Shadow {
+    pub color: gdk::RGBA,
+    pub dx: f32,
+    pub dy: f32,
+    pub blur: f32,
+    pub spread: f32,
+}
+
+impl Shadow {
+    /// A soft black shadow, offset down.
+    pub fn soft(blur: f32, dy: f32, alpha: f32) -> Self {
+        Self {
+            color: gdk::RGBA::new(0.0, 0.0, 0.0, alpha),
+            dx: 0.0,
+            dy,
+            blur,
+            spread: 0.0,
+        }
+    }
+}
+
+/// One thing to draw.
+///
+/// Drawing order: `transform` is applied (in viewport coordinates, origin
+/// top-left), then the shadow, then the content stretched to `rect`, all at
+/// `opacity`.
+#[derive(Debug, Clone)]
+pub struct SceneItem {
+    pub content: Content,
+    /// Destination rectangle, logical pixels, before `transform`.
+    pub rect: Rect,
+    pub transform: Option<gsk::Transform>,
+    /// `0..=1`, multiplied with the layer's opacity.
+    pub opacity: f32,
+    pub shadow: Option<Shadow>,
+    /// Texture filter. `Linear` suits textures pre-scaled to the screen;
+    /// `Trilinear` suits thumbnails drawn much smaller than their size.
+    pub filter: ScalingFilter,
+}
+
+impl SceneItem {
+    pub fn texture(texture: &gdk::Texture, rect: Rect) -> Self {
+        Self::new(Content::Texture(texture.clone()), rect)
+    }
+
+    pub fn color(color: gdk::RGBA, rect: Rect) -> Self {
+        Self::new(Content::Color(color), rect)
+    }
+
+    fn new(content: Content, rect: Rect) -> Self {
+        Self {
+            content,
+            rect,
+            transform: None,
+            opacity: 1.0,
+            shadow: None,
+            filter: ScalingFilter::Linear,
+        }
+    }
+
+    pub fn opacity(mut self, opacity: f32) -> Self {
+        self.opacity = opacity.clamp(0.0, 1.0);
+        self
+    }
+
+    pub fn transform(mut self, transform: gsk::Transform) -> Self {
+        self.transform = Some(transform);
+        self
+    }
+
+    pub fn shadow(mut self, shadow: Shadow) -> Self {
+        self.shadow = Some(shadow);
+        self
+    }
+
+    pub fn filter(mut self, filter: ScalingFilter) -> Self {
+        self.filter = filter;
+        self
+    }
+}
+
+/// A group of items sharing one opacity. See the module docs.
+#[derive(Debug, Clone)]
+pub struct Layer {
+    /// Group opacity, `0..=1`.
+    pub opacity: f32,
+    /// Painted over the whole viewport under the items (inside the group).
+    pub fill: Option<gdk::RGBA>,
+    pub items: Vec<SceneItem>,
+}
+
+impl Layer {
+    pub fn push(&mut self, item: SceneItem) -> &mut Self {
+        self.items.push(item);
+        self
+    }
+}
+
+/// Everything a canvas draws in one frame (except the clock).
+#[derive(Debug, Clone)]
+pub struct Scene {
+    pub background: gdk::RGBA,
+    pub layers: Vec<Layer>,
+    /// Spare layers kept to reuse their item vectors.
+    spare: Vec<Layer>,
+}
+
+impl Default for Scene {
+    fn default() -> Self {
+        Self {
+            background: gdk::RGBA::BLACK,
+            layers: Vec::new(),
+            spare: Vec::new(),
+        }
+    }
+}
+
+impl Scene {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Removes every layer (keeping allocations for the next frame).
+    pub fn clear(&mut self) {
+        for mut layer in self.layers.drain(..) {
+            layer.items.clear();
+            self.spare.push(layer);
+        }
+    }
+
+    /// Adds a layer on top and returns it.
+    pub fn push_layer(&mut self, opacity: f32, fill: Option<gdk::RGBA>) -> &mut Layer {
+        let mut layer = self.spare.pop().unwrap_or(Layer {
+            opacity: 1.0,
+            fill: None,
+            items: Vec::new(),
+        });
+        layer.opacity = opacity.clamp(0.0, 1.0);
+        layer.fill = fill;
+        self.layers.push(layer);
+        self.layers.last_mut().expect("just pushed")
+    }
+
+    /// Shortcut: a fully opaque layer without fill holding one item.
+    pub fn push_item(&mut self, item: SceneItem) {
+        self.push_layer(1.0, None).push(item);
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.layers
+            .iter()
+            .all(|l| l.items.is_empty() && l.fill.is_none())
+    }
+
+    /// Number of items in all layers.
+    pub fn item_count(&self) -> usize {
+        self.layers.iter().map(|l| l.items.len()).sum()
+    }
+}
+
+/// `gsk::Transform` that applies `f` around the point (`cx`, `cy`) instead
+/// of the origin, e.g. `transform_around(cx, cy, |t| t.rotate(5.0))`.
+pub fn transform_around(
+    cx: f32,
+    cy: f32,
+    f: impl FnOnce(gsk::Transform) -> gsk::Transform,
+) -> gsk::Transform {
+    let point = gtk::graphene::Point::new(cx, cy);
+    let back = gtk::graphene::Point::new(-cx, -cy);
+    f(gsk::Transform::new().translate(&point)).translate(&back)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn layers_are_reused() {
+        let mut scene = Scene::new();
+        assert!(scene.is_empty());
+        let red = gdk::RGBA::new(1.0, 0.0, 0.0, 1.0);
+        scene
+            .push_layer(0.5, None)
+            .push(SceneItem::color(red, Rect::from_size(1.0, 1.0)));
+        scene.push_item(SceneItem::color(red, Rect::from_size(2.0, 2.0)).opacity(3.0));
+        assert_eq!(scene.item_count(), 2);
+        assert_eq!(scene.layers[1].items[0].opacity, 1.0);
+        scene.clear();
+        assert!(scene.is_empty());
+        let layer = scene.push_layer(2.0, Some(gdk::RGBA::BLACK));
+        assert_eq!(layer.opacity, 1.0);
+        assert!(layer.items.is_empty());
+        assert!(!scene.is_empty());
+    }
+
+    #[test]
+    fn viewport_device_size_rounds_up() {
+        let vp = Viewport::new(1280.0, 800.0, 1.25);
+        assert_eq!(vp.device_size(), (1600, 1000));
+        let vp = Viewport::new(1366.0, 768.0, 1.5);
+        assert_eq!(vp.device_size(), (2049, 1152));
+    }
+}

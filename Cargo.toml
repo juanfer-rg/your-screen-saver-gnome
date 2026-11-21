@@ -23,6 +23,8 @@ zbus = "6.5.0"
 # Only decoders; the default AVIF *encoder* (rav1e) is heavy and unused.
 image = { version = "0.25.10", default-features = false, features = ["jpeg", "png", "webp", "gif", "bmp", "tiff", "rayon"] }
 rayon = "1.12.0"
+# One-shot channel from the decoding threads to the GTK main loop (already a glib dependency).
+futures-channel = "0.3.34"
 fast_image_resize = "6.2.0"
 jwalk = "0.9.0"
 kamadak-exif = "0.6.2"
@@ -45,3 +47,8 @@ codegen-units = 4
 # Some dependencies (adw, zbus, image…) are declared before the code that uses them.
 # Remove this once they are all in use.
 unused_dependencies = "allow"
+
+[profile.dev.package."*"]
+# Decoding and resizing photos with unoptimized dependencies takes seconds per
+# photo, which makes `make preview` useless. Our own crate stays debuggable.
+opt-level = 3

@@ -4,8 +4,11 @@
 //! `yourscreensaver` binary (`src/main.rs`) wires it to the CLI.
 
 pub mod i18n;
+pub mod loader;
+pub mod saver;
 pub mod settings;
 pub mod source;
+pub mod styles;
 
 /// Application ID, also the GSettings schema ID and the Wayland `app_id`.
 pub const APP_ID: &str = "io.github.juanfer_rg.YourScreenSaver";
