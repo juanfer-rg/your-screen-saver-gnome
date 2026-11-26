@@ -11,21 +11,21 @@ Requirements:
 
 Directory: `/mnt/XFiles/Projects/YourScreenSaver`. App ID: `io.github.juanfer_rg.YourScreenSaver`.
 
-## Status (2026-11-21)
+## Status (2026-11-25)
 | Stage | State | Where |
 |---|---|---|
 | 1. Project base | ✅ Done and verified (19 tests, `make lint` clean) | `main` @ `b070a5d`; follow-up `5225b07` (English README + plan) |
 | 2. Engine + base styles | ✅ Done and merged (68 tests, `make lint` clean; Classic, Ken Burns and Photos (Windows) compose several photos per slide; previewed on both monitors with the Wallpapers folder) | `main` @ `d239f5c` (branch `claude/zealous-williams-69783b` @ `88abb8b`) |
 | 4. Preferences | ⏸ Postponed by the user (can start any time) | — |
-| 3. Advanced styles | ⏳ Ready to start | — |
-| 5. Daemon + GNOME integration | ⏳ Ready to start | — |
+| 3. Advanced styles | 🟡 Implemented on its branch (6 styles + frame/opacity tweaks); memory check on Photo Wall was the last pending item — not merged | branch `claude/etapa3-estilos-7ef51a` @ `1631d1c` |
+| 5. Daemon + GNOME integration | ✅ Done and hand-tested on GNOME 50 (idle start, video inhibit, on top with the helper, lock on exit); tests + lint pass — not merged | branch `claude/etapa5-demonio-a4d9ca` @ `adea5e4` |
 | 6. Packaging (.deb/.rpm) | Waiting for all | — |
 
 Repository: `origin` = `github.com/juanfer-rg/your-screen-saver-gnome`; `main` is ahead of `origin/main` (not pushed yet).
 
 **Test photos:** all manual tests and previews use `/mnt/XFiles/CloudFiles/Mega/Wallpapers` (1,880 photos, 4.3 GB, JPG/JPEG/PNG, no subfolders), set in the dev GSettings (`source-mode=folder`, `folder-path`). It is also the large-folder stress test: unlimited folder mode, fast first photo, no memory growth. The schema default stays `''` (= the user's Pictures folder) because the package is public.
 
-Next: Stages 3, 4 and 5 can now start in parallel, each in its own worktree branch cut from `main`.
+Next: merge Stages 5 and 3 into `main` (with the user's OK; Stage 5 also edits this file, so merge it first). Then Stage 4 (preferences, can reuse Stage 5's `shell_ext` to enable the helper), then Stage 6. Note: the dev extension symlink points into the Stage 5 worktree; repoint it to `main` after merging.
 
 ## Architecture: Rust app plus a minimal helper extension
 - **Everything in Rust** (one `yourscreensaver` binary): idle daemon, photo loading and decoding, rendering and animation, preferences.
