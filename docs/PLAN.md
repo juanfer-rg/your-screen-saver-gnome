@@ -11,12 +11,12 @@ Requirements:
 
 Directory: `/mnt/XFiles/Projects/YourScreenSaver`. App ID: `io.github.juanfer_rg.YourScreenSaver`.
 
-## Status (2026-11-25)
+## Status (2026-11-26)
 | Stage | State | Where |
 |---|---|---|
 | 1. Project base | ✅ Done and verified (19 tests, `make lint` clean) | `main` @ `b070a5d`; follow-up `5225b07` (English README + plan) |
 | 2. Engine + base styles | ✅ Done and merged (68 tests, `make lint` clean; Classic, Ken Burns and Photos (Windows) compose several photos per slide; previewed on both monitors with the Wallpapers folder) | `main` @ `d239f5c` (branch `claude/zealous-williams-69783b` @ `88abb8b`) |
-| 4. Preferences | ✅ Done, waiting for review/merge (105 tests incl. 1 display test, `make lint` clean; every control checked against GSettings, Preview opens the chosen style, 100-photo cap; the multi-select file dialog still to try by hand) | branch `etapa4-preferencias` |
+| 4. Preferences | ✅ Merged; window opened from `main` and Preview used from it (Sliding Panels with the Wallpapers folder). Still to try by hand: the multi-select "Add photos" dialog | `main` @ `618f494` (branch `etapa4-preferencias` @ `c656410`) |
 | 3. Advanced styles | ✅ Merged (6 styles + frame/opacity tweaks); Photo Wall memory check still to confirm | `main` (branch `claude/etapa3-estilos-7ef51a` @ `1631d1c`) |
 | 5. Daemon + GNOME integration | ✅ Merged; hand-tested on GNOME 50 (idle start, video inhibit, on top with the helper, lock on exit, stop on GNOME lock, systemd user unit) | `main` (branch `claude/etapa5-demonio-a4d9ca` @ `adea5e4`) |
 | 6. Packaging (.deb/.rpm) | Waiting for all | — |
@@ -25,7 +25,7 @@ Repository: `origin` = `github.com/juanfer-rg/your-screen-saver-gnome`; `main` i
 
 **Test photos:** all manual tests and previews use `/mnt/XFiles/CloudFiles/Mega/Wallpapers` (1,880 photos, 4.3 GB, JPG/JPEG/PNG, no subfolders), set in the dev GSettings (`source-mode=folder`, `folder-path`). It is also the large-folder stress test: unlimited folder mode, fast first photo, no memory growth. The schema default stays `''` (= the user's Pictures folder) because the package is public.
 
-Next: Stage 4 (preferences, reuses Stage 5's `shell_ext` to enable the helper), then Stage 6. Repoint the dev extension symlink to `main` (`make install-dev`).
+Next: Stage 6 (packaging .deb/.rpm, regenerate translations, remove the `unused_dependencies` allow). Open items: confirm Photo Wall memory (Stage 3); Preview launched from prefs showed only on eDP-1, not HDMI-1 — check multi-monitor when started as a subprocess; `main` not pushed to `origin`.
 
 ## Architecture: Rust app plus a minimal helper extension
 - **Everything in Rust** (one `yourscreensaver` binary): idle daemon, photo loading and decoding, rendering and animation, preferences.
