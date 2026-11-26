@@ -26,6 +26,7 @@ pub mod keys {
     pub const CLOCK_24H: &str = "clock-24h";
     pub const REQUIRE_PASSWORD: &str = "require-password";
     pub const PASSWORD_GRACE_SECONDS: &str = "password-grace-seconds";
+    pub const HELPER_AUTO_ENABLED: &str = "helper-auto-enabled";
 }
 
 /// Upper bound of `idle-minutes` in the schema.

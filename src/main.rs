@@ -1,13 +1,12 @@
 use std::process::ExitCode;
 
 use clap::{Parser, Subcommand};
-use gettextrs::gettext;
 
 use gtk::gio;
 use gtk::prelude::*;
 use yourscreensaver::settings::Settings;
 use yourscreensaver::shell_ext::{self, ShellExtensions};
-use yourscreensaver::{daemon, i18n, saver, APP_ID};
+use yourscreensaver::{daemon, i18n, prefs, saver, APP_ID};
 
 /// macOS-style photo screensaver for GNOME.
 #[derive(Debug, Parser)]
@@ -54,17 +53,11 @@ fn main() -> ExitCode {
     };
 
     match cli.command.unwrap_or(Command::Prefs) {
-        Command::Daemon => return daemon::run(settings),
-        Command::Preview { style } => return preview(&settings, style),
+        Command::Daemon => daemon::run(settings),
+        Command::Preview { style } => preview(&settings, style),
         Command::Helper { .. } => unreachable!("handled above"),
-        Command::Prefs => {
-            log::info!(
-                "{} ({APP_ID})",
-                gettext("The preferences window is not implemented yet.")
-            );
-        }
+        Command::Prefs => prefs::run(settings),
     }
-    ExitCode::SUCCESS
 }
 
 /// `yourscreensaver helper [--enable]`: prints the helper extension's

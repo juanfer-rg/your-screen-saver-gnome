@@ -79,5 +79,12 @@
       <summary>Password grace period</summary>
       <description>Seconds the screensaver may run before dismissing it locks the session.</description>
     </key>
+
+    <!-- Internal -->
+    <key name="helper-auto-enabled" type="b">
+      <default>false</default>
+      <summary>Helper extension enabled once</summary>
+      <description>Set after the preferences enable the helper GNOME Shell extension on their first run, so they do not enable it again if the user turns it off.</description>
+    </key>
   </schema>
 </schemalist>

@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3584e4"/>
+      <stop offset="1" stop-color="#99c1f1"/>
+    </linearGradient>
+    <linearGradient id="screen" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3d3846"/>
+      <stop offset="1" stop-color="#241f31"/>
+    </linearGradient>
+  </defs>
+  <!-- monitor -->
+  <rect x="8" y="14" width="112" height="80" rx="8" fill="url(#screen)"/>
+  <rect x="50" y="94" width="28" height="12" fill="#77767b"/>
+  <rect x="34" y="104" width="60" height="8" rx="4" fill="#9a9996"/>
+  <!-- back photo -->
+  <g transform="rotate(-10 52 54)">
+    <rect x="22" y="28" width="52" height="42" rx="2" fill="#f6f5f4"/>
+    <rect x="26" y="32" width="44" height="30" fill="#e5a50a"/>
+    <circle cx="58" cy="40" r="5" fill="#f8e45c"/>
+  </g>
+  <!-- front photo -->
+  <g transform="rotate(8 78 56)">
+    <rect x="50" y="30" width="56" height="46" rx="2" fill="#ffffff"/>
+    <rect x="54" y="34" width="48" height="33" fill="url(#sky)"/>
+    <path d="M54 67 L70 50 L80 59 L88 52 L102 67 Z" fill="#26a269"/>
+    <circle cx="92" cy="42" r="4" fill="#f6f5f4"/>
+  </g>
+</svg>
