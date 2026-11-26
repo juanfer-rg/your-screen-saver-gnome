@@ -59,33 +59,12 @@ mod imp {
             if opacity <= 0.0 {
                 return;
             }
-            let bounds = graphene::Rect::new(0.0, 0.0, width, height);
             let faded = opacity < 1.0;
             if faded {
                 snapshot.push_opacity(f64::from(opacity));
             }
 
-            let scene = self.scene.borrow();
-            snapshot.append_color(&scene.background, &bounds);
-            for layer in &scene.layers {
-                if layer.opacity <= 0.0 {
-                    continue;
-                }
-                let grouped = layer.opacity < 1.0;
-                if grouped {
-                    snapshot.push_opacity(f64::from(layer.opacity));
-                }
-                if let Some(fill) = &layer.fill {
-                    snapshot.append_color(fill, &bounds);
-                }
-                for item in &layer.items {
-                    draw_item(snapshot, item);
-                }
-                if grouped {
-                    snapshot.pop();
-                }
-            }
-            drop(scene);
+            draw_scene(snapshot, &self.scene.borrow(), width, height);
 
             self.draw_warm_up(snapshot);
             if let Some(clock) = &*self.clock.borrow() {
@@ -117,6 +96,31 @@ mod imp {
     }
 }
 
+/// Draws `scene` (background and layers, not the clock) on a `width` ×
+/// `height` area. Public so tools can render a scene off screen.
+pub fn draw_scene(snapshot: &gtk::Snapshot, scene: &Scene, width: f32, height: f32) {
+    let bounds = graphene::Rect::new(0.0, 0.0, width, height);
+    snapshot.append_color(&scene.background, &bounds);
+    for layer in &scene.layers {
+        if layer.opacity <= 0.0 {
+            continue;
+        }
+        let grouped = layer.opacity < 1.0;
+        if grouped {
+            snapshot.push_opacity(f64::from(layer.opacity));
+        }
+        if let Some(fill) = &layer.fill {
+            snapshot.append_color(fill, &bounds);
+        }
+        for item in &layer.items {
+            draw_item(snapshot, item);
+        }
+        if grouped {
+            snapshot.pop();
+        }
+    }
+}
+
 fn draw_item(snapshot: &gtk::Snapshot, item: &SceneItem) {
     if item.opacity <= 0.0 || item.rect.width <= 0.0 || item.rect.height <= 0.0 {
         return;
@@ -133,6 +137,21 @@ fn draw_item(snapshot: &gtk::Snapshot, item: &SceneItem) {
     if faded {
         snapshot.push_opacity(f64::from(item.opacity));
     }
+    if let Some(mask) = &item.mask {
+        // The mask is recorded first, then the source, each ending at a pop.
+        snapshot.push_mask(gsk::MaskMode::Alpha);
+        let bounds = item.clip.unwrap_or(item.rect).to_graphene();
+        let stop = |offset: f32, alpha: f32| {
+            gsk::ColorStop::new(offset, gdk::RGBA::new(0.0, 0.0, 0.0, alpha))
+        };
+        snapshot.append_linear_gradient(
+            &bounds,
+            &graphene::Point::new(mask.start.0, mask.start.1),
+            &graphene::Point::new(mask.end.0, mask.end.1),
+            &[stop(0.0, mask.from), stop(1.0, mask.to)],
+        );
+        snapshot.pop();
+    }
     if let Some(shadow) = &item.shadow {
         let outline = gsk::RoundedRect::from_rect(rect, 0.0);
         snapshot.append_outset_shadow(
@@ -147,6 +166,9 @@ fn draw_item(snapshot: &gtk::Snapshot, item: &SceneItem) {
     match &item.content {
         Content::Texture(texture) => snapshot.append_scaled_texture(texture, item.filter, &rect),
         Content::Color(color) => snapshot.append_color(color, &rect),
+    }
+    if item.mask.is_some() {
+        snapshot.pop();
     }
     if faded {
         snapshot.pop();
