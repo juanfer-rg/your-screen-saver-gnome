@@ -16,7 +16,7 @@ Directory: `/mnt/XFiles/Projects/YourScreenSaver`. App ID: `io.github.juanfer_rg
 |---|---|---|
 | 1. Project base | ✅ Done and verified (19 tests, `make lint` clean) | `main` @ `b070a5d`; follow-up `5225b07` (English README + plan) |
 | 2. Engine + base styles | ✅ Done and merged (68 tests, `make lint` clean; Classic, Ken Burns and Photos (Windows) compose several photos per slide; previewed on both monitors with the Wallpapers folder) | `main` @ `d239f5c` (branch `claude/zealous-williams-69783b` @ `88abb8b`) |
-| 4. Preferences | ⏸ Postponed by the user (can start any time) | — |
+| 4. Preferences | ✅ Done, waiting for review/merge (105 tests incl. 1 display test, `make lint` clean; every control checked against GSettings, Preview opens the chosen style, 100-photo cap; the multi-select file dialog still to try by hand) | branch `etapa4-preferencias` |
 | 3. Advanced styles | ✅ Merged (6 styles + frame/opacity tweaks); Photo Wall memory check still to confirm | `main` (branch `claude/etapa3-estilos-7ef51a` @ `1631d1c`) |
 | 5. Daemon + GNOME integration | ✅ Merged; hand-tested on GNOME 50 (idle start, video inhibit, on top with the helper, lock on exit, stop on GNOME lock, systemd user unit) | `main` (branch `claude/etapa5-demonio-a4d9ca` @ `adea5e4`) |
 | 6. Packaging (.deb/.rpm) | Waiting for all | — |
@@ -153,4 +153,11 @@ Stable Rust through rustup (Ubuntu 24.04's rustc is old), `libgtk-4-dev`, `libad
 - `src/shell_ext.rs` (for Stage 4): `ShellExtensions::session()/new(&conn)`, `helper_status()`, `enable_helper()`, `enable_user_extensions()`, `helper_changes()` (stream), `shell_version()`; `HelperStatus { state: Option<ExtensionState>, enabled, error, user_extensions_enabled }` with `is_active()`, `needs_relogin()`, `can_enable()`, `describe()`. CLI: `yourscreensaver helper [--enable]`.
 - `make install-dev` symlinks `helper-extension/` from the checkout it runs in: run it again from `main` after merging.
 - GNOME Shell logs `Buggy client (io.github.juanfer_rg.YourScreenSaver) committed initial non-empty content without acknowledging configuration` when the windows open (Stage 2 window code; Mutter works around it, nothing visible).
+
+## Implementation notes (Stage 4)
+- `src/prefs/`: `mod.rs` (adw::Application, unique, + PreferencesWindow), `source_page.rs`, `style_page.rs`, `general_page.rs`, `thumbnails.rs` (GNOME thumbnail cache `~/.cache/thumbnails/*/md5(uri).png`, else a 96 px decode with `loader::decode` on one background thread), `logic.rs` (pure: `merge_files` dedup + 100 cap, `blanks_before_saver`, style names/descriptions and `STYLE_ORDER`), `ui_tests.rs` (needs a display: `GSETTINGS_SCHEMA_DIR=data cargo test --lib -- --ignored --test-threads=1 prefs`).
+- The folder counter polls `PhotoSource::scan()` every 100 ms (1,880 Wallpapers photos counted without blocking); changing the folder or the subfolder switch restarts it, dropping the old scan cancels it.
+- New schema key `helper-auto-enabled` (b, internal): set once the first run has tried to enable the helper, so turning it off later is respected. Only `EnableExtension` is called automatically, never GNOME's global "Extensions" switch (the "Enable" button does both). Guarded with `has_key` in case an older schema is installed.
+- `data/io.github.juanfer_rg.YourScreenSaver.desktop` (validated) and icons in `data/icons/hicolor/{scalable,symbolic}/apps/`. `po/POTFILES` lists the new files; `make pot` only extracts `.xml`/`.rs`, so the `.desktop` needs a `-L Desktop` pass in Stage 6. The `.po` files were not touched: the new strings show in English until Stage 6.
+- AT-SPI on GTK 4 exposes no actions for check buttons, combo rows or file-chooser selection, so those were tested with `ui_tests.rs` instead of from outside.
 

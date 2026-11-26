@@ -1,4 +1,9 @@
 # Files with translatable strings, relative to the project root.
 data/io.github.juanfer_rg.YourScreenSaver.gschema.xml
-src/main.rs
 src/saver/clock.rs
+data/io.github.juanfer_rg.YourScreenSaver.desktop
+src/prefs/logic.rs
+src/prefs/mod.rs
+src/prefs/source_page.rs
+src/prefs/style_page.rs
+src/prefs/general_page.rs

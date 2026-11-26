@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=YourScreenSaver
+GenericName=Screensaver
+Comment=Photo screensaver for GNOME
+Exec=yourscreensaver prefs
+Icon=io.github.juanfer_rg.YourScreenSaver
+Terminal=false
+Categories=GTK;GNOME;Settings;DesktopSettings;
+Keywords=screensaver;screen saver;photos;slideshow;salvapantallas;fotos;
+StartupNotify=true
