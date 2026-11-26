@@ -61,6 +61,7 @@ you open it. If you turn it off, the preferences window shows a button to turn i
 yourscreensaver            Open the preferences window
 yourscreensaver preview    Show the screensaver now (--style <id> to try another style)
 yourscreensaver daemon     Watch for inactivity (started automatically at login)
+yourscreensaver helper     Show whether the helper extension is active (--enable to turn it on)
 ```
 
 The screensaver closes as soon as you press a key, click, scroll or move the mouse.
@@ -100,6 +101,17 @@ Then build and run the tests:
 make build
 make test
 ```
+
+### Development
+
+`make install-dev` installs the GSettings schema for your user and symlinks
+`helper-extension/` into `~/.local/share/gnome-shell/extensions/`. GNOME Shell on Wayland
+only discovers new extensions at login, so log out and back in once, then run
+`make ext-enable`.
+
+`make daemon` runs the idle daemon in the foreground with the development schema (only one
+daemon runs per session). `make logs` follows the systemd service and GNOME Shell's log,
+where the helper extension reports errors.
 
 ## Translations
 

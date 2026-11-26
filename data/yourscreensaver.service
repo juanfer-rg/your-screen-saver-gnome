@@ -1,0 +1,20 @@
+# systemd user unit for the idle daemon. The package installs it in
+# /usr/lib/systemd/user/ and enables it for every user
+# (`systemctl --global enable yourscreensaver.service`), so it starts with the
+# graphical session and stops when it ends.
+[Unit]
+Description=YourScreenSaver idle daemon (photo screensaver)
+Documentation=https://github.com/juanfer-rg/your-screen-saver-gnome
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/yourscreensaver daemon
+Restart=on-failure
+RestartSec=5
+# Outside GNOME the daemon exits with 2 (no Mutter IdleMonitor): no restarts.
+RestartPreventExitStatus=2
+
+[Install]
+WantedBy=graphical-session.target

@@ -17,15 +17,15 @@ Directory: `/mnt/XFiles/Projects/YourScreenSaver`. App ID: `io.github.juanfer_rg
 | 1. Project base | ✅ Done and verified (19 tests, `make lint` clean) | `main` @ `b070a5d`; follow-up `5225b07` (English README + plan) |
 | 2. Engine + base styles | ✅ Done and merged (68 tests, `make lint` clean; Classic, Ken Burns and Photos (Windows) compose several photos per slide; previewed on both monitors with the Wallpapers folder) | `main` @ `d239f5c` (branch `claude/zealous-williams-69783b` @ `88abb8b`) |
 | 4. Preferences | ⏸ Postponed by the user (can start any time) | — |
-| 3. Advanced styles | 🟡 Implemented on its branch (6 styles + frame/opacity tweaks); memory check on Photo Wall was the last pending item — not merged | branch `claude/etapa3-estilos-7ef51a` @ `1631d1c` |
-| 5. Daemon + GNOME integration | ✅ Done and hand-tested on GNOME 50 (idle start, video inhibit, on top with the helper, lock on exit); tests + lint pass — not merged | branch `claude/etapa5-demonio-a4d9ca` @ `adea5e4` |
+| 3. Advanced styles | ✅ Merged (6 styles + frame/opacity tweaks); Photo Wall memory check still to confirm | `main` (branch `claude/etapa3-estilos-7ef51a` @ `1631d1c`) |
+| 5. Daemon + GNOME integration | ✅ Merged; hand-tested on GNOME 50 (idle start, video inhibit, on top with the helper, lock on exit, stop on GNOME lock, systemd user unit) | `main` (branch `claude/etapa5-demonio-a4d9ca` @ `adea5e4`) |
 | 6. Packaging (.deb/.rpm) | Waiting for all | — |
 
 Repository: `origin` = `github.com/juanfer-rg/your-screen-saver-gnome`; `main` is ahead of `origin/main` (not pushed yet).
 
 **Test photos:** all manual tests and previews use `/mnt/XFiles/CloudFiles/Mega/Wallpapers` (1,880 photos, 4.3 GB, JPG/JPEG/PNG, no subfolders), set in the dev GSettings (`source-mode=folder`, `folder-path`). It is also the large-folder stress test: unlimited folder mode, fast first photo, no memory growth. The schema default stays `''` (= the user's Pictures folder) because the package is public.
 
-Next: merge Stages 5 and 3 into `main` (with the user's OK; Stage 5 also edits this file, so merge it first). Then Stage 4 (preferences, can reuse Stage 5's `shell_ext` to enable the helper), then Stage 6. Note: the dev extension symlink points into the Stage 5 worktree; repoint it to `main` after merging.
+Next: Stage 4 (preferences, reuses Stage 5's `shell_ext` to enable the helper), then Stage 6. Repoint the dev extension symlink to `main` (`make install-dev`).
 
 ## Architecture: Rust app plus a minimal helper extension
 - **Everything in Rust** (one `yourscreensaver` binary): idle daemon, photo loading and decoding, rendering and animation, preferences.
@@ -142,3 +142,15 @@ Stable Rust through rustup (Ubuntu 24.04's rustc is old), `libgtk-4-dev`, `libad
 - `[lints.cargo] unused_dependencies = "allow"` in Cargo.toml until every declared dependency is used (remove in Stage 6).
 - xgettext 0.23 has no Rust parser: `make pot` reads `.rs` files as C.
 - Schema defaults chosen: `recursive=true`, `shuffle=true`, `speed=medium`, `idle-minutes=5`, `show-clock=false`, `clock-24h=true`, `require-password=false`, `password-grace-seconds=5` (0–3600), `folder-path=''` (= the Pictures folder).
+
+## Implementation notes (Stage 5)
+- `src/daemon.rs`: `Daemon<S: Session, V: Saver>` is the state machine (unit tested with mocks); `run()` wires it to zbus 6 on the glib main loop (D-Bus signals → `futures_channel::mpsc` → one event at a time). zbus' own runtime drives the socket from a helper thread; there is no polling anywhere.
+- Mutter idle watches are **persistent**: `WatchFired` comes again every time the user goes idle, so the watch is only registered again when `idle-minutes` changes (0 removes it) or the IdleMonitor gets a new owner. While gnome-session's idle flag is inhibited (videos, `gnome-session-inhibit --inhibit idle`, Wayland idle-inhibit, Claude's "keep awake" option…) Mutter does not fire idle watches at all and re-arms them from the moment the inhibitor goes away (verified: start 60 s after the inhibitor ended). The daemon still checks `IsInhibited(8)` and, if inhibited, keeps a pending start until `InhibitorRemoved` or user activity (`AddUserActiveWatch`).
+- Single instance: the gtk::Application is `NON_UNIQUE` with `APP_ID` (the windows keep the Wayland app id the helper looks for) and the daemon owns the D-Bus name `io.github.juanfer_rg.YourScreenSaver.Daemon` (`DO_NOT_QUEUE`); a second daemon exits 0. Outside GNOME (no `org.gnome.Mutter.IdleMonitor`) it exits 2, which the unit lists in `RestartPreventExitStatus`.
+- Lock: on `ExitReason::Dismissed`, if `require-password` and the screensaver ran ≥ `password-grace-seconds` → `org.gnome.ScreenSaver.Lock`. `ActiveChanged(true)` → `SaverHandle::stop()` (no second lock).
+- Autostart fallback `data/io.github.juanfer_rg.YourScreenSaver.Daemon.desktop`: `X-GNOME-Autostart-Phase=Applications` makes systemd-xdg-autostart-generator skip it and `X-GNOME-HiddenUnderSystemd=true` hides it from gnome-session under systemd, so it only runs in non-systemd GNOME sessions; the D-Bus name prevents duplicates anyway.
+- Helper extension: tracks windows whose gtk app id / wm_class is `APP_ID` and only acts while they are **full screen** (the preferences window shares the app id). Uses `display::window-created`, `ShellWM::map` (the app id is often unknown at creation on Wayland), `notify::focus-window/fullscreen/minimized/above`; raises in an idle callback. Shell APIs used are the window-menu ones (`make_above`, `stick`, `is_above`…), present in 46–50.
+- `src/shell_ext.rs` (for Stage 4): `ShellExtensions::session()/new(&conn)`, `helper_status()`, `enable_helper()`, `enable_user_extensions()`, `helper_changes()` (stream), `shell_version()`; `HelperStatus { state: Option<ExtensionState>, enabled, error, user_extensions_enabled }` with `is_active()`, `needs_relogin()`, `can_enable()`, `describe()`. CLI: `yourscreensaver helper [--enable]`.
+- `make install-dev` symlinks `helper-extension/` from the checkout it runs in: run it again from `main` after merging.
+- GNOME Shell logs `Buggy client (io.github.juanfer_rg.YourScreenSaver) committed initial non-empty content without acknowledging configuration` when the windows open (Stage 2 window code; Mutter works around it, nothing visible).
+
