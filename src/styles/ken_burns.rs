@@ -8,7 +8,8 @@ use anyhow::Result;
 use crate::saver::geometry::MAX_PANEL_PHOTOS;
 
 use super::{
-    Easing, Fit, Layout, Motion, Slideshow, SlideshowConfig, Style, StyleContext, Transitions,
+    Easing, Effects, Fit, Layout, Motion, Slideshow, SlideshowConfig, Style, StyleContext,
+    Transitions,
 };
 
 pub const CONFIG: SlideshowConfig = SlideshowConfig {
@@ -22,7 +23,7 @@ pub const CONFIG: SlideshowConfig = SlideshowConfig {
         zoom_max: 1.15,
         pan: 0.9,
         easing: Easing::Linear,
-        zoom_in_only: false,
+        effects: Effects::ZoomAndPan,
     }),
     layout: Layout::Panels {
         max: MAX_PANEL_PHOTOS,
@@ -30,6 +31,7 @@ pub const CONFIG: SlideshowConfig = SlideshowConfig {
     transitions: Transitions::Fade,
     wipe: 0.0,
     mosaic: 0.0,
+    transition_range: None,
 };
 
 pub fn new(ctx: &StyleContext) -> Result<Box<dyn Style>> {

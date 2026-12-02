@@ -15,7 +15,8 @@ use rand::RngExt;
 use super::{FadeMask, Fit, Photo, PhotoSpec, Scene, SceneItem, Style, StyleContext, Viewport};
 use crate::saver::easing::{lerp, progress, Easing};
 use crate::saver::geometry::{
-    fit_rect, inset_tile, mosaic_layout, pan_zoom_rect, panel_gap, panel_layout, Rect,
+    fit_rect, inset_tile, mosaic_candidates, pan_zoom_rect, panel_gap, panel_layout, Mosaic,
+    MosaicKind, Rect,
 };
 
 /// Slow pan and zoom over a cover-fitted photo.
@@ -29,9 +30,39 @@ pub struct Motion {
     /// the zoom (1 = from edge to edge).
     pub pan: f32,
     pub easing: Easing,
-    /// Always zoom in (`zoom_min` → `zoom_max`) instead of picking the
-    /// direction at random.
-    pub zoom_in_only: bool,
+    pub effects: Effects,
+}
+
+/// Which movements the photos make.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Effects {
+    /// Zoom in or out (at random) while panning across.
+    ZoomAndPan,
+    /// Each photo picks one [`Effect`] at random.
+    Varied,
+}
+
+/// One photo's movement with [`Effects::Varied`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Effect {
+    ZoomIn,
+    ZoomOut,
+    /// Zoomed in, sliding sideways.
+    PanHorizontal,
+    /// Zoomed in, sliding up or down.
+    PanVertical,
+    /// Zooming in while travelling from one corner towards the other.
+    Diagonal,
+}
+
+impl Effect {
+    pub const ALL: [Self; 5] = [
+        Self::ZoomIn,
+        Self::ZoomOut,
+        Self::PanHorizontal,
+        Self::PanVertical,
+        Self::Diagonal,
+    ];
 }
 
 /// The screen edge a new slide comes in from.
@@ -141,6 +172,9 @@ pub struct SlideshowConfig {
     /// With [`Layout::Panels`], chance (`0..=1`) that a slide is a collage
     /// ([`mosaic_layout`]) even when one photo would fill the screen.
     pub mosaic: f64,
+    /// If set, every transition lasts a random time in this range (seconds
+    /// at medium speed) instead of `fade` / `wipe`.
+    pub transition_range: Option<(f64, f64)>,
 }
 
 /// A collage is used only if it crops the photos less than this on average.
@@ -180,7 +214,18 @@ impl Drift {
 
     fn random(motion: &Motion) -> Self {
         let mut rng = rand::rng();
-        let zoom = if motion.zoom_in_only || rng.random_bool(0.5) {
+        match motion.effects {
+            Effects::ZoomAndPan => Self::zoom_and_pan(motion, rng.random_bool(0.5)),
+            Effects::Varied => {
+                Self::effect(motion, Effect::ALL[rng.random_range(0..Effect::ALL.len())])
+            }
+        }
+    }
+
+    /// Zoom in (or out) while panning from one side to roughly the other.
+    fn zoom_and_pan(motion: &Motion, zoom_in: bool) -> Self {
+        let mut rng = rand::rng();
+        let zoom = if zoom_in {
             (motion.zoom_min, motion.zoom_max)
         } else {
             (motion.zoom_max, motion.zoom_min)
@@ -196,6 +241,44 @@ impl Drift {
             zoom,
             pan_from: from,
             pan_to: to,
+        }
+    }
+
+    fn effect(motion: &Motion, effect: Effect) -> Self {
+        let mut rng = rand::rng();
+        let mut sign = || if rng.random_bool(0.5) { 1.0f32 } else { -1.0 };
+        let held = (motion.zoom_max, motion.zoom_max);
+        match effect {
+            Effect::ZoomIn => Self::zoom_and_pan(motion, true),
+            Effect::ZoomOut => Self::zoom_and_pan(motion, false),
+            // Pans use all the slack the zoom (and the crop) leave.
+            Effect::PanHorizontal => {
+                let s = sign();
+                Self {
+                    zoom: held,
+                    pan_from: (-s, 0.0),
+                    pan_to: (s, 0.0),
+                }
+            }
+            Effect::PanVertical => {
+                let s = sign();
+                Self {
+                    zoom: held,
+                    pan_from: (0.0, -s),
+                    pan_to: (0.0, s),
+                }
+            }
+            Effect::Diagonal => {
+                let (sx, sy) = (sign(), sign());
+                Self {
+                    zoom: (
+                        motion.zoom_min + (motion.zoom_max - motion.zoom_min) * 0.4,
+                        motion.zoom_max,
+                    ),
+                    pan_from: (-sx, -sy),
+                    pan_to: (sx, sy),
+                }
+            }
         }
     }
 }
@@ -223,6 +306,8 @@ struct Slide {
     /// Seconds this slide is fully visible.
     display: f64,
     transition: Transition,
+    /// Seconds the transition into this slide lasts.
+    transition_time: f64,
 }
 
 /// The slideshow style. See the module docs.
@@ -232,6 +317,7 @@ pub struct Slideshow {
     display: f64,
     fade: f64,
     wipe: f64,
+    speed: f64,
     current: Option<Slide>,
     /// The slide fading out under `current`.
     previous: Option<Slide>,
@@ -253,6 +339,7 @@ impl Slideshow {
             display: config.display / ctx.speed,
             fade: config.fade / ctx.speed,
             wipe: config.wipe / ctx.speed,
+            speed: ctx.speed,
             current: None,
             previous: None,
             queued: VecDeque::new(),
@@ -306,9 +393,8 @@ impl Slideshow {
         let collage =
             self.config.mosaic > 0.0 && rand::rng().random_bool(self.config.mosaic.clamp(0.0, 1.0));
         if let Some(mosaic) = collage
-            .then(|| mosaic_layout(&aspects, viewport, MOSAIC_MAX_CROP))
+            .then(|| pick_mosaic(mosaic_candidates(&aspects, viewport, MOSAIC_MAX_CROP), max))
             .flatten()
-            .filter(|m| m.photos.len() <= max)
         {
             log::debug!(
                 "{}: collage {:?}, {:.0}% cropped",
@@ -342,12 +428,20 @@ impl Slideshow {
     /// (viewport coordinates).
     fn tiles_from(&mut self, photos: &[usize], rects: &[Rect]) -> Vec<Tile> {
         let viewport = self.viewport.rect();
-        let mut tiles = Vec::with_capacity(photos.len());
         // Remove from the back so the earlier indices stay valid.
+        let mut order: Vec<usize> = photos.to_vec();
+        order.sort_unstable_by(|a, b| b.cmp(a));
+        order.dedup();
+        let mut taken: Vec<(usize, Photo)> = order
+            .into_iter()
+            .filter_map(|i| self.queued.remove(i).map(|p| (i, p)))
+            .collect();
+        let mut tiles = Vec::with_capacity(photos.len());
         for (&index, rect) in photos.iter().zip(rects).rev() {
-            let Some(photo) = self.queued.remove(index) else {
+            let Some(k) = taken.iter().position(|(i, _)| *i == index) else {
                 continue;
             };
+            let (_, photo) = taken.swap_remove(k);
             let area = Rect::new(
                 rect.x / viewport.width,
                 rect.y / viewport.height,
@@ -378,19 +472,31 @@ impl Slideshow {
         }
         let previous = self.current.as_ref().map(|s| s.transition);
         let transition = self.config.transitions.pick(previous, &mut rng);
+        let transition_time = match (self.config.transition_range, transition) {
+            (Some((min, max)), _) if max > min => rng.random_range(min..=max) / self.speed,
+            (Some((min, _)), _) => min / self.speed,
+            (None, Transition::Fade) => self.fade,
+            (None, Transition::Wipe(_) | Transition::Push(_)) => self.wipe,
+        };
         Slide {
             tiles,
             start,
             display,
             transition,
+            transition_time,
         }
     }
 
     /// Seconds `slide` takes to come in.
     fn transition_time(&self, slide: &Slide) -> f64 {
-        match slide.transition {
-            Transition::Fade => self.fade,
-            Transition::Wipe(_) | Transition::Push(_) => self.wipe,
+        slide.transition_time
+    }
+
+    /// Longest a transition can last.
+    fn longest_transition(&self) -> f64 {
+        match self.config.transition_range {
+            Some((min, max)) => min.max(max) / self.speed,
+            None => self.fade.max(self.wipe),
         }
     }
 
@@ -441,8 +547,9 @@ impl Slideshow {
             (Layout::Panels { .. }, None) => fit_rect(w, h, viewport, Fit::Cover),
             (Layout::Single, None) => fit_rect(w, h, viewport, self.config.fit),
             (_, Some(motion)) => {
-                // The motion spans the fade in, the display and the fade out.
-                let duration = slide.display + 2.0 * self.fade.max(self.wipe);
+                // The motion spans the transition in, the display and the
+                // transition out.
+                let duration = slide.transition_time + slide.display + self.longest_transition();
                 let t = motion.easing.apply(progress(now, slide.start, duration));
                 let f = |a: f32, b: f32| lerp(f64::from(a), f64::from(b), t) as f32;
                 pan_zoom_rect(
@@ -580,6 +687,32 @@ impl Style for Slideshow {
     }
 }
 
+/// Picks one of the collages `candidates` (with at most `max` photos) at
+/// random, favouring the ones that crop less; the 2 × 2 grid counts half,
+/// so collages of landscapes are not always grids.
+fn pick_mosaic(candidates: Vec<Mosaic>, max: usize) -> Option<Mosaic> {
+    let weight = |m: &Mosaic| {
+        let base = if m.kind == MosaicKind::Grid { 0.5 } else { 1.0 };
+        base * f64::from(1.0 - m.crop).max(0.05)
+    };
+    let candidates: Vec<Mosaic> = candidates
+        .into_iter()
+        .filter(|m| m.photos.len() <= max)
+        .collect();
+    let total: f64 = candidates.iter().map(weight).sum();
+    if total <= 0.0 {
+        return None;
+    }
+    let mut roll = rand::rng().random_range(0.0..total);
+    for m in &candidates {
+        roll -= weight(m);
+        if roll < 0.0 {
+            return Some(m.clone());
+        }
+    }
+    candidates.into_iter().last()
+}
+
 /// Alpha mask of a wipe from `side` at eased progress `e`: opaque on the
 /// side the new slide comes from, transparent ahead of the feathered edge.
 fn wipe_mask(side: Side, e: f32, width: f32, height: f32) -> FadeMask {
@@ -658,6 +791,20 @@ mod tests {
     }
 
     #[test]
+    fn grids_are_a_minority() {
+        let wide = 16.0 / 9.0;
+        let vp = Rect::from_size(1920.0, 1080.0);
+        let mut grids = 0;
+        for _ in 0..400 {
+            let candidates = mosaic_candidates(&[wide; 4], vp, MOSAIC_MAX_CROP);
+            if pick_mosaic(candidates, 4).unwrap().kind == MosaicKind::Grid {
+                grids += 1;
+            }
+        }
+        assert!((20..120).contains(&grids), "{grids} of 400");
+    }
+
+    #[test]
     fn wipe_mask_sweeps_across() {
         let (w, h) = (1920.0, 1080.0);
         for side in Side::ALL {
@@ -697,15 +844,47 @@ mod tests {
         let collages = sizes.iter().filter(|&&n| n > 1).count();
         // About `config.mosaic` of the slides.
         assert!((60..140).contains(&collages), "{collages} of 200");
-        assert!(sizes.iter().all(|&n| n == 1 || n == 4), "{sizes:?}");
+        assert!(sizes.iter().all(|&n| n == 1 || n >= 3), "{sizes:?}");
+        // Not only grids: three-photo collages show up too.
+        assert!(sizes.contains(&3), "{sizes:?}");
     }
 
     #[test]
-    fn windows_photos_always_zoom_in() {
+    fn windows_photos_use_every_effect() {
         let motion = super::super::windows_photos::CONFIG.motion.unwrap();
-        for _ in 0..50 {
-            let drift = Drift::random(&motion);
-            assert_eq!(drift.zoom, (motion.zoom_min, motion.zoom_max));
+        let drifts: Vec<Drift> = (0..300).map(|_| Drift::random(&motion)).collect();
+        let zoom_in = drifts.iter().filter(|d| d.zoom.0 < d.zoom.1).count();
+        let zoom_out = drifts.iter().filter(|d| d.zoom.0 > d.zoom.1).count();
+        let pans = drifts.iter().filter(|d| d.zoom.0 == d.zoom.1).count();
+        assert!(
+            zoom_in > 50 && zoom_out > 30 && pans > 60,
+            "{zoom_in} {zoom_out} {pans}"
+        );
+        for effect in Effect::ALL {
+            let d = Drift::effect(&motion, effect);
+            let travel = (d.pan_to.0 - d.pan_from.0).abs() + (d.pan_to.1 - d.pan_from.1).abs();
+            match effect {
+                Effect::PanHorizontal | Effect::PanVertical => assert_eq!(travel, 2.0),
+                Effect::Diagonal => assert_eq!(travel, 4.0),
+                Effect::ZoomIn | Effect::ZoomOut => assert!(travel <= 4.0 * motion.pan),
+            }
         }
+    }
+
+    #[test]
+    fn transition_times_are_random_in_range() {
+        let config = super::super::windows_photos::CONFIG;
+        let (min, max) = config.transition_range.unwrap();
+        let mut show = Slideshow::new(config, &StyleContext::new(Viewport::default(), 1.0));
+        let times: Vec<f64> = (0..200)
+            .map(|_| show.slide(Vec::new(), 0.0).transition_time)
+            .collect();
+        assert!(times.iter().all(|t| (min..=max).contains(t)), "{times:?}");
+        let short = times.iter().filter(|&&t| t < min + 1.0).count();
+        let long = times.iter().filter(|&&t| t > max - 1.0).count();
+        assert!(short > 20 && long > 20, "{short} {long}");
+        // Faster speed, shorter transitions.
+        let mut fast = Slideshow::new(config, &StyleContext::new(Viewport::default(), 2.0));
+        assert!(fast.slide(Vec::new(), 0.0).transition_time <= max / 2.0);
     }
 }

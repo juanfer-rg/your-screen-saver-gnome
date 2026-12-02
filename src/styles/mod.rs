@@ -63,7 +63,9 @@ mod sliding_panels;
 mod vintage_prints;
 mod windows_photos;
 
-pub use slideshow::{Layout, Motion, Side, Slideshow, SlideshowConfig, Transition, Transitions};
+pub use slideshow::{
+    Effect, Effects, Layout, Motion, Side, Slideshow, SlideshowConfig, Transition, Transitions,
+};
 
 /// A loaded photo, ready to draw.
 #[derive(Debug, Clone)]
