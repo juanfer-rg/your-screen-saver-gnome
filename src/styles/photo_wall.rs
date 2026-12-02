@@ -6,6 +6,11 @@
 //! cell (`col`, `row`) sits at `col · pitch_x + row · stagger`, `row ·
 //! pitch_y`. The world point `origin` is drawn at the centre of the screen,
 //! rotated by [`ANGLE`]; `origin` moves along [`DIRECTION`] over time.
+//!
+//! Every so often the camera stops on one photo: it zooms in until the photo
+//! fills most of the screen, straightens it, holds, and goes back. That
+//! photo is asked for at a large size beforehand and put in a cell that is
+//! still off screen, so it is sharp and no photo visibly changes.
 
 use std::collections::BTreeMap;
 
@@ -13,7 +18,7 @@ use anyhow::Result;
 use gtk::{gdk, graphene, gsk};
 
 use super::common::{fade_in, PhotoQueue};
-use super::{Fit, Photo, PhotoSpec, Scene, SceneItem, Style, StyleContext, Viewport};
+use super::{Easing, Fit, Photo, PhotoSpec, Scene, SceneItem, Style, StyleContext, Viewport};
 use crate::saver::geometry::{fit_rect, Rect};
 
 pub const ID: &str = "photo_wall";
@@ -38,6 +43,19 @@ const KEEP_MARGIN: f32 = 1.2;
 /// Spare photos kept for the cells that come next.
 const SPARE: usize = 2;
 const FADE_IN: f64 = 0.8;
+
+/// Seconds between close-ups, and of zooming in, holding and zooming out
+/// (medium speed).
+const FOCUS_EVERY: f64 = 26.0;
+const ZOOM_IN: f64 = 2.6;
+const HOLD: f64 = 5.0;
+const ZOOM_OUT: f64 = 2.6;
+/// A close-up photo fills this much of the screen height.
+const FOCUS_HEIGHT: f32 = 0.74;
+/// Give up waiting for the large photo after this long (seconds).
+const HERO_WAIT: f64 = 8.0;
+/// Size of the large photo (fraction of the screen, cover-fitted).
+const HERO_SCALE: f32 = 0.85;
 
 const BACKGROUND: gdk::RGBA = gdk::RGBA::new(0.03, 0.03, 0.035, 1.0);
 const PLACEHOLDER: gdk::RGBA = gdk::RGBA::new(0.1, 0.1, 0.11, 1.0);
@@ -106,6 +124,20 @@ fn world_half_extent(viewport: &Viewport, angle: f32, margin: (f32, f32)) -> (f6
     )
 }
 
+/// The close-up cycle.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Focus {
+    /// Next close-up at this time.
+    Idle { next: f64 },
+    /// Asked for a large photo at this time.
+    Waiting { since: f64 },
+    /// The large photo is in cell `key`, which reaches the centre around
+    /// `at` (wall time, see `PhotoWall::travel`).
+    Armed { key: Key, at: f64 },
+    /// Zooming on `key` since `start`.
+    Close { key: Key, start: f64 },
+}
+
 #[derive(Debug, Default)]
 struct Cell {
     photo: Option<Photo>,
@@ -121,6 +153,11 @@ pub struct PhotoWall {
     origin: (f64, f64),
     cells: BTreeMap<Key, Cell>,
     spare: PhotoQueue,
+    speed: f64,
+    /// Seconds the wall has moved (it stops during close-ups).
+    travel: f64,
+    last_now: Option<f64>,
+    focus: Focus,
 }
 
 pub fn new(ctx: &StyleContext) -> Result<Box<dyn Style>> {
@@ -142,6 +179,12 @@ impl PhotoWall {
             origin: start,
             cells: BTreeMap::new(),
             spare: PhotoQueue::new(SPARE),
+            speed: ctx.speed,
+            travel: 0.0,
+            last_now: None,
+            focus: Focus::Idle {
+                next: FOCUS_EVERY * (0.7 + 0.5 * ctx.phase) / ctx.speed,
+            },
         };
         wall.update_cells();
         wall
@@ -192,19 +235,114 @@ impl PhotoWall {
         None
     }
 
+    /// Centre of cell `key` relative to the origin (world coordinates).
+    fn center_of(&self, key: Key) -> (f64, f64) {
+        let (x, y) = self.grid.position(key);
+        (
+            x + f64::from(self.grid.cell_w) / 2.0 - self.origin.0,
+            y + f64::from(self.grid.cell_h) / 2.0 - self.origin.1,
+        )
+    }
+
+    /// Whether any part of cell `key` is on screen (without a close-up).
+    fn is_visible(&self, key: Key) -> bool {
+        let visible = world_half_extent(&self.viewport, ANGLE, (0.0, 0.0));
+        let (x, y) = self.center_of(key);
+        let (hw, hh) = (
+            f64::from(self.grid.cell_w) / 2.0,
+            f64::from(self.grid.cell_h) / 2.0,
+        );
+        x - hw < visible.0 && x + hw > -visible.0 && y - hh < visible.1 && y + hh > -visible.1
+    }
+
+    /// The off-screen cell ahead that will pass closest to the centre of
+    /// the screen, and in how many seconds of travel.
+    fn cell_for_close_up(&self) -> Option<(Key, f64)> {
+        let v = self.velocity;
+        let speed2 = v.0 * v.0 + v.1 * v.1;
+        if speed2 <= 0.0 {
+            return None;
+        }
+        self.cells
+            .keys()
+            .filter(|key| !self.is_visible(**key))
+            .filter_map(|key| {
+                let q = self.center_of(*key);
+                let tau = (q.0 * v.0 + q.1 * v.1) / speed2;
+                let miss = (q.0 - v.0 * tau).hypot(q.1 - v.1 * tau);
+                (tau > 0.0).then_some((*key, tau, miss))
+            })
+            .min_by(|a, b| a.2.total_cmp(&b.2).then(a.1.total_cmp(&b.1)))
+            .map(|(key, tau, _)| (key, tau))
+    }
+
+    fn is_hero(&self, photo: &Photo) -> bool {
+        let (_, device_h) = self.viewport.device_size();
+        photo.height() >= device_h as f32 * 0.5
+    }
+
+    /// Advances the close-up cycle.
+    fn update_focus(&mut self, now: f64) {
+        let total = (ZOOM_IN + HOLD + ZOOM_OUT) / self.speed;
+        let idle = |now: f64| Focus::Idle {
+            next: now + FOCUS_EVERY / self.speed,
+        };
+        self.focus = match self.focus {
+            Focus::Idle { next } if now >= next => Focus::Waiting { since: now },
+            Focus::Waiting { since } if now >= since + HERO_WAIT => idle(now),
+            Focus::Armed { key, .. } if !self.cells.contains_key(&key) => idle(now),
+            Focus::Armed { key, at } if self.travel >= at => Focus::Close { key, start: now },
+            Focus::Close { start, .. } if now >= start + total => idle(now),
+            other => other,
+        };
+    }
+
+    /// How far into the close-up (`0..=1`) and on which cell.
+    fn close_up(&self, now: f64) -> Option<(Key, f32)> {
+        let Focus::Close { key, start } = self.focus else {
+            return None;
+        };
+        let t = (now - start) * self.speed;
+        let amount = if t < ZOOM_IN {
+            Easing::InOutCubic.apply(t / ZOOM_IN)
+        } else if t < ZOOM_IN + HOLD {
+            1.0
+        } else {
+            1.0 - Easing::InOutCubic.apply((t - ZOOM_IN - HOLD) / ZOOM_OUT)
+        };
+        Some((key, amount as f32))
+    }
+
     fn draw(&self, now: f64, scene: &mut Scene) {
         let (cx, cy) = self.viewport.rect().center();
+        let (angle, scale, target) = match self.close_up(now) {
+            Some((key, f)) => {
+                let q = self.center_of(key);
+                let full = FOCUS_HEIGHT * self.viewport.height / self.grid.cell_h;
+                (
+                    ANGLE * (1.0 - f),
+                    1.0 + (full - 1.0) * f,
+                    ((q.0 as f32) * f, (q.1 as f32) * f),
+                )
+            }
+            None => (ANGLE, 1.0, (0.0, 0.0)),
+        };
         let transform = gsk::Transform::new()
             .translate(&graphene::Point::new(cx, cy))
-            .rotate(ANGLE);
-        let visible = world_half_extent(&self.viewport, ANGLE, (0.0, 0.0));
+            .rotate(angle)
+            .scale(scale, scale)
+            .translate(&graphene::Point::new(-target.0, -target.1));
+        let half = world_half_extent(&self.viewport, angle, (0.0, 0.0));
+        let visible = (half.0 / f64::from(scale), half.1 / f64::from(scale));
+        let target = (f64::from(target.0), f64::from(target.1));
         let layer = scene.push_layer(1.0, None);
         let (cw, ch) = (f64::from(self.grid.cell_w), f64::from(self.grid.cell_h));
         for (key, cell) in &self.cells {
             // Relative to the origin, so f32 stays precise after hours.
             let (x, y) = self.grid.position(*key);
             let (x, y) = (x - self.origin.0, y - self.origin.1);
-            if x > visible.0 || x + cw < -visible.0 || y > visible.1 || y + ch < -visible.1 {
+            let (vx, vy) = (x - target.0, y - target.1);
+            if vx > visible.0 || vx + cw < -visible.0 || vy > visible.1 || vy + ch < -visible.1 {
                 continue;
             }
             let rect = Rect::new(x as f32, y as f32, self.grid.cell_w, self.grid.cell_h);
@@ -235,6 +373,13 @@ impl Style for PhotoWall {
     }
 
     fn photo_spec(&self) -> PhotoSpec {
+        if matches!(self.focus, Focus::Waiting { .. }) {
+            // The photo of the next close-up.
+            return PhotoSpec {
+                fit: Fit::Cover,
+                scale: HERO_SCALE,
+            };
+        }
         // Cover-fitted to a box as tall as a cell (and wider than one).
         PhotoSpec {
             fit: Fit::Cover,
@@ -243,10 +388,24 @@ impl Style for PhotoWall {
     }
 
     fn photos_needed(&self, _now: f64) -> usize {
-        (self.empty_cells() + SPARE).saturating_sub(self.spare.len())
+        let hero = usize::from(matches!(self.focus, Focus::Waiting { .. }));
+        (self.empty_cells() + SPARE + hero).saturating_sub(self.spare.len())
     }
 
     fn on_photo(&mut self, photo: Photo, now: f64) -> Result<()> {
+        if matches!(self.focus, Focus::Waiting { .. }) && self.is_hero(&photo) {
+            if let Some((key, tau)) = self.cell_for_close_up() {
+                if let Some(cell) = self.cells.get_mut(&key) {
+                    cell.photo = Some(photo);
+                    cell.shown = now;
+                    self.focus = Focus::Armed {
+                        key,
+                        at: self.travel + tau,
+                    };
+                    return Ok(());
+                }
+            }
+        }
         if let Some(photo) = self.fill(photo, now) {
             self.spare.push(photo);
         }
@@ -254,9 +413,16 @@ impl Style for PhotoWall {
     }
 
     fn advance(&mut self, now: f64, scene: &mut Scene) -> Result<()> {
+        let dt = (now - self.last_now.unwrap_or(now)).max(0.0);
+        self.last_now = Some(now);
+        // The wall stands still during a close-up.
+        if !matches!(self.focus, Focus::Close { .. }) {
+            self.travel += dt;
+        }
+        self.update_focus(now);
         self.origin = (
-            self.start_origin.0 + self.velocity.0 * now,
-            self.start_origin.1 + self.velocity.1 * now,
+            self.start_origin.0 + self.velocity.0 * self.travel,
+            self.start_origin.1 + self.velocity.1 * self.travel,
         );
         self.update_cells();
         while self.empty_cells() > 0 {
@@ -364,6 +530,79 @@ mod tests {
         let wanted = style.photos_needed(0.0);
         assert_eq!(wanted, style.cells.len() + SPARE);
         assert!((30..90).contains(&wanted), "{wanted}");
+    }
+
+    fn big_photo() -> Photo {
+        use glib::prelude::*;
+        use gtk::glib;
+        let (w, h) = (1300, 800);
+        let bytes = glib::Bytes::from_owned(vec![90u8; w * h * 4]);
+        let texture = gdk::MemoryTexture::new(
+            w as i32,
+            h as i32,
+            gdk::MemoryFormat::R8g8b8a8,
+            &bytes,
+            w * 4,
+        );
+        Photo::new(
+            texture.upcast(),
+            std::sync::Arc::from(std::path::Path::new("/photos/big.jpg")),
+        )
+    }
+
+    #[test]
+    fn close_up_on_a_sharp_photo() {
+        let mut wall = PhotoWall::new(&StyleContext::new(Viewport::default(), 1.0));
+        let mut scene = Scene::new();
+        let mut now = 0.0;
+        let mut next = 0;
+        let step = |wall: &mut PhotoWall, now: f64, next: &mut usize, scene: &mut Scene| {
+            for _ in 0..wall.photos_needed(now) {
+                if matches!(wall.focus, Focus::Waiting { .. }) {
+                    wall.on_photo(big_photo(), now).unwrap();
+                } else {
+                    wall.on_photo(super::super::common::sim::photo(*next), now)
+                        .unwrap();
+                    *next += 1;
+                }
+            }
+            wall.advance(now, scene).unwrap();
+        };
+        // Until the large photo is asked for and placed off screen.
+        while !matches!(wall.focus, Focus::Armed { .. }) {
+            assert!(
+                !matches!(wall.focus, Focus::Waiting { .. })
+                    || wall.photo_spec().scale == HERO_SCALE
+            );
+            step(&mut wall, now, &mut next, &mut scene);
+            now += 0.1;
+            assert!(now < 60.0, "no close-up armed");
+        }
+        let Focus::Armed { key, .. } = wall.focus else {
+            unreachable!()
+        };
+        assert!(!wall.is_visible(key), "the swap must happen off screen");
+        // It travels to the centre, then the camera zooms in and the wall stops.
+        while !matches!(wall.focus, Focus::Close { .. }) {
+            step(&mut wall, now, &mut next, &mut scene);
+            now += 0.1;
+            assert!(now < 120.0, "close-up never started");
+        }
+        let origin = wall.origin;
+        let mut most = 0.0f32;
+        while matches!(wall.focus, Focus::Close { .. }) {
+            most = most.max(wall.close_up(now).map_or(0.0, |c| c.1));
+            step(&mut wall, now, &mut next, &mut scene);
+            assert_eq!(wall.origin, origin, "the wall moves during the close-up");
+            now += 0.1;
+        }
+        assert!(most > 0.99, "{most}");
+        // The photo was near the centre when the camera stopped.
+        let q = wall.center_of(key);
+        assert!(q.0.hypot(q.1) < f64::from(wall.grid.pitch_x), "{q:?}");
+        assert!(matches!(wall.focus, Focus::Idle { .. }));
+        assert_eq!(wall.photo_spec().fit, Fit::Cover);
+        assert!(wall.photo_spec().scale < 0.4);
     }
 
     #[test]

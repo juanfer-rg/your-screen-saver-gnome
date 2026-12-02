@@ -1,6 +1,8 @@
 //! Floating: photos in white frames with soft shadows drift up across the
-//! screen at different depths. Near cards are larger, brighter and faster;
-//! far ones are small, dim and slow, which gives a gentle parallax.
+//! screen at different depths, gently swaying, all leaning with a breeze
+//! that slowly turns (so they cross diagonally, one way and then the
+//! other). Near cards are larger, brighter and faster; far ones are small,
+//! dim and slow, which gives a gentle parallax.
 
 use anyhow::Result;
 use gtk::gdk;
@@ -30,6 +32,15 @@ const OPACITY_FAR: f32 = 0.55;
 const FADE_IN: f64 = 1.2;
 /// Photos kept ready for the next cards.
 const QUEUE: usize = 2;
+/// Sideways drift of the breeze over a whole crossing (fraction of the
+/// width) and seconds for it to turn back and forth.
+const WIND: f32 = 0.3;
+const WIND_PERIOD: f64 = 140.0;
+/// Sway: amplitude (fraction of the width), tilt (degrees) and seconds per
+/// swing (medium speed).
+const SWAY: f32 = 0.012;
+const SWAY_TILT: f32 = 3.0;
+const SWAY_PERIOD: (f64, f64) = (6.0, 10.0);
 /// Safety cap.
 const MAX_CARDS: usize = CARDS * 2;
 
@@ -46,6 +57,9 @@ struct Card {
     /// Horizontal drift over the whole crossing (fraction of the width).
     drift: f32,
     tilt: (f32, f32),
+    /// Gentle sway: seconds per swing and where in the swing it starts.
+    sway_period: f64,
+    sway_phase: f64,
     /// When the card was (or would have been) at the bottom edge.
     start: f64,
     duration: f64,
@@ -125,13 +139,21 @@ impl Floating {
             .filter(|c| (c.progress(now) - start_progress).abs() < 0.25)
             .map(|c| (c.x, 0.0))
             .collect();
+        // A slowly turning breeze: cards cross diagonally, all leaning the
+        // same way, and the way changes every minute or so.
+        let breeze = WIND * (std::f64::consts::TAU * now / WIND_PERIOD).sin() as f32;
+        let drift = breeze + jitter(&mut rng, 0.08);
         let (x, _) = spread_point(&mut rng, 6, &recent, |r| (r.random_range(0.1..0.9), 0.0));
+        // Keep the whole path on screen.
+        let x = x.clamp(0.08 - drift.min(0.0), 0.92 - drift.max(0.0));
         self.cards.push(Card {
             photo,
             depth,
             x,
-            drift: jitter(&mut rng, 0.08),
+            drift,
             tilt: (jitter(&mut rng, 6.0), jitter(&mut rng, 6.0)),
+            sway_period: rng.random_range(SWAY_PERIOD.0..SWAY_PERIOD.1) / self.speed,
+            sway_phase: rng.random_range(0.0..1.0),
             start: now - start_progress * duration,
             duration,
             born: now,
@@ -165,7 +187,9 @@ impl Floating {
         let t = card.progress(now) as f32;
         // From just below the bottom edge to just above the top one.
         let cy = (vp.height + fh / 2.0) - t * (vp.height + fh);
-        let cx = (card.x + card.drift * t) * vp.width;
+        let swing =
+            (std::f64::consts::TAU * (now / card.sway_period + card.sway_phase)).sin() as f32;
+        let cx = (card.x + card.drift * t + SWAY * swing) * vp.width;
         let frame = Rect::new(cx - fw / 2.0, cy - fh / 2.0, fw, fh);
         if frame.bottom() < 0.0 || frame.y > vp.height {
             return;
@@ -179,7 +203,7 @@ impl Floating {
             frame,
             window,
             frame_color: FRAME,
-            rotation: card.tilt.0 + (card.tilt.1 - card.tilt.0) * t,
+            rotation: card.tilt.0 + (card.tilt.1 - card.tilt.0) * t + SWAY_TILT * swing,
             scale: 1.0,
             offset: (0.0, 0.0),
             shadow: Some(Shadow::soft(8.0 + 22.0 * d, 3.0 + 10.0 * d, 0.55)),

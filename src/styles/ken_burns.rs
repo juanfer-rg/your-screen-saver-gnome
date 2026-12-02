@@ -1,5 +1,6 @@
-//! Ken Burns: screen-filling photos with a slow zoom (1.0 ↔ 1.15) and a
-//! random pan, cross-faded. Portraits and panoramas share the slide with
+//! Ken Burns: screen-filling photos, each with its own slow movement picked
+//! at random (zoom in, zoom out, a pan sideways or up/down, or a diagonal
+//! zoom, between 1.0 and 1.15), cross-faded. Portraits and panoramas share the slide with
 //! other photos (each one moving inside its own tile) instead of being
 //! cropped hard.
 
@@ -23,7 +24,7 @@ pub const CONFIG: SlideshowConfig = SlideshowConfig {
         zoom_max: 1.15,
         pan: 0.9,
         easing: Easing::Linear,
-        effects: Effects::ZoomAndPan,
+        effects: Effects::Varied,
     }),
     layout: Layout::Panels {
         max: MAX_PANEL_PHOTOS,
