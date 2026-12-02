@@ -220,12 +220,20 @@ pub struct Layer {
     /// transform for the group renders more reliably than a 3D transform
     /// on each clipped item.
     pub transform: Option<gsk::Transform>,
+    /// Gaussian blur radius (logical pixels) of the whole layer, e.g. for
+    /// things out of focus; `0` = sharp.
+    pub blur: f32,
     pub items: Vec<SceneItem>,
 }
 
 impl Layer {
     pub fn set_transform(&mut self, transform: gsk::Transform) -> &mut Self {
         self.transform = Some(transform);
+        self
+    }
+
+    pub fn set_blur(&mut self, radius: f32) -> &mut Self {
+        self.blur = radius.max(0.0);
         self
     }
 
@@ -273,11 +281,13 @@ impl Scene {
             opacity: 1.0,
             fill: None,
             transform: None,
+            blur: 0.0,
             items: Vec::new(),
         });
         layer.opacity = opacity.clamp(0.0, 1.0);
         layer.fill = fill;
         layer.transform = None;
+        layer.blur = 0.0;
         self.layers.push(layer);
         self.layers.last_mut().expect("just pushed")
     }
@@ -324,10 +334,15 @@ mod tests {
             .push_layer(0.5, None)
             .push(SceneItem::color(red, Rect::from_size(1.0, 1.0)));
         scene.push_item(SceneItem::color(red, Rect::from_size(2.0, 2.0)).opacity(3.0));
+        scene.layers[1].set_blur(-1.0);
+        assert_eq!(scene.layers[1].blur, 0.0);
+        scene.layers[1].set_blur(4.0);
         assert_eq!(scene.item_count(), 2);
         assert_eq!(scene.layers[1].items[0].opacity, 1.0);
         scene.clear();
         assert!(scene.is_empty());
+        // The blurred layer is reused first and does not keep its blur.
+        assert_eq!(scene.push_layer(1.0, None).blur, 0.0);
         let layer = scene.push_layer(2.0, Some(gdk::RGBA::BLACK));
         assert_eq!(layer.opacity, 1.0);
         assert!(layer.items.is_empty());

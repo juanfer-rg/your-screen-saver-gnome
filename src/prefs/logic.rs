@@ -87,7 +87,7 @@ pub fn style_label(id: &str) -> Option<(String, String)> {
         ),
         "floating" => (
             gettext("Floating"),
-            gettext("Framed photos drift up the screen at different depths"),
+            gettext("Photos drift across the screen at different depths, changing direction now and then"),
         ),
         "tunnel" => (
             gettext("Tunnel"),

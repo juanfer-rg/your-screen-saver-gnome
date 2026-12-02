@@ -113,11 +113,18 @@ pub fn draw_scene(snapshot: &gtk::Snapshot, scene: &Scene, width: f32, height: f
             snapshot.save();
             snapshot.transform(Some(transform));
         }
+        let blurred = layer.blur > 0.0;
+        if blurred {
+            snapshot.push_blur(f64::from(layer.blur));
+        }
         if let Some(fill) = &layer.fill {
             snapshot.append_color(fill, &bounds);
         }
         for item in &layer.items {
             draw_item(snapshot, item);
+        }
+        if blurred {
+            snapshot.pop();
         }
         if layer.transform.is_some() {
             snapshot.restore();
