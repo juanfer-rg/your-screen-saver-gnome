@@ -6,7 +6,9 @@ use anyhow::Result;
 
 use crate::saver::geometry::MAX_PANEL_PHOTOS;
 
-use super::{Easing, Fit, Layout, Slideshow, SlideshowConfig, Style, StyleContext, CLASSIC};
+use super::{
+    Easing, Fit, Layout, Slideshow, SlideshowConfig, Style, StyleContext, Transitions, CLASSIC,
+};
 
 pub const CONFIG: SlideshowConfig = SlideshowConfig {
     id: CLASSIC,
@@ -18,6 +20,8 @@ pub const CONFIG: SlideshowConfig = SlideshowConfig {
     layout: Layout::Panels {
         max: MAX_PANEL_PHOTOS,
     },
+    transitions: Transitions::Fade,
+    wipe: 0.0,
 };
 
 pub fn new(ctx: &StyleContext) -> Result<Box<dyn Style>> {
