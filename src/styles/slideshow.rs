@@ -329,6 +329,8 @@ pub struct Slideshow {
     /// Monitor phase (see `StyleContext::phase`), used for the first slide.
     phase: f64,
     shown: u64,
+    /// Template of the last collage, not used again for the next one.
+    last_mosaic: Option<MosaicKind>,
 }
 
 impl Slideshow {
@@ -346,6 +348,7 @@ impl Slideshow {
             first_arrival: None,
             phase: ctx.phase,
             shown: 0,
+            last_mosaic: None,
         }
     }
 
@@ -393,9 +396,16 @@ impl Slideshow {
         let collage =
             self.config.mosaic > 0.0 && rand::rng().random_bool(self.config.mosaic.clamp(0.0, 1.0));
         if let Some(mosaic) = collage
-            .then(|| pick_mosaic(mosaic_candidates(&aspects, viewport, MOSAIC_MAX_CROP), max))
+            .then(|| {
+                pick_mosaic(
+                    mosaic_candidates(&aspects, viewport, MOSAIC_MAX_CROP),
+                    max,
+                    self.last_mosaic,
+                )
+            })
             .flatten()
         {
+            self.last_mosaic = Some(mosaic.kind);
             log::debug!(
                 "{}: collage {:?}, {:.0}% cropped",
                 self.config.id,
@@ -689,16 +699,20 @@ impl Style for Slideshow {
 
 /// Picks one of the collages `candidates` (with at most `max` photos) at
 /// random, favouring the ones that crop less; the 2 × 2 grid counts half,
-/// so collages of landscapes are not always grids.
-fn pick_mosaic(candidates: Vec<Mosaic>, max: usize) -> Option<Mosaic> {
+/// so collages of landscapes are not always grids. The template `avoid`
+/// (the previous collage's) is skipped unless it is the only one that fits.
+fn pick_mosaic(candidates: Vec<Mosaic>, max: usize, avoid: Option<MosaicKind>) -> Option<Mosaic> {
     let weight = |m: &Mosaic| {
         let base = if m.kind == MosaicKind::Grid { 0.5 } else { 1.0 };
         base * f64::from(1.0 - m.crop).max(0.05)
     };
-    let candidates: Vec<Mosaic> = candidates
+    let mut candidates: Vec<Mosaic> = candidates
         .into_iter()
         .filter(|m| m.photos.len() <= max)
         .collect();
+    if candidates.iter().any(|m| Some(m.kind) != avoid) {
+        candidates.retain(|m| Some(m.kind) != avoid);
+    }
     let total: f64 = candidates.iter().map(weight).sum();
     if total <= 0.0 {
         return None;
@@ -797,7 +811,7 @@ mod tests {
         let mut grids = 0;
         for _ in 0..400 {
             let candidates = mosaic_candidates(&[wide; 4], vp, MOSAIC_MAX_CROP);
-            if pick_mosaic(candidates, 4).unwrap().kind == MosaicKind::Grid {
+            if pick_mosaic(candidates, 4, None).unwrap().kind == MosaicKind::Grid {
                 grids += 1;
             }
         }
@@ -847,6 +861,60 @@ mod tests {
         assert!(sizes.iter().all(|&n| n == 1 || n >= 3), "{sizes:?}");
         // Not only grids: three-photo collages show up too.
         assert!(sizes.contains(&3), "{sizes:?}");
+    }
+
+    #[test]
+    fn collages_never_repeat_their_template() {
+        let wide = 16.0 / 9.0;
+        let vp = Rect::from_size(1920.0, 1080.0);
+        let mut last = None;
+        let mut kinds = Vec::new();
+        for _ in 0..300 {
+            let candidates = mosaic_candidates(&[wide; 4], vp, MOSAIC_MAX_CROP);
+            let kind = pick_mosaic(candidates, 4, last).unwrap().kind;
+            assert_ne!(Some(kind), last);
+            kinds.push(kind);
+            last = Some(kind);
+        }
+        // Still varied: several templates show up.
+        let mut distinct = kinds.clone();
+        distinct.sort_by_key(|k| format!("{k:?}"));
+        distinct.dedup();
+        assert!(distinct.len() >= 3, "{distinct:?}");
+        // When only the template to avoid fits, it is used anyway.
+        let only: Vec<Mosaic> = mosaic_candidates(&[wide; 4], vp, MOSAIC_MAX_CROP)
+            .into_iter()
+            .filter(|m| m.kind == MosaicKind::Grid)
+            .collect();
+        let picked = pick_mosaic(only, 4, Some(MosaicKind::Grid)).unwrap();
+        assert_eq!(picked.kind, MosaicKind::Grid);
+    }
+
+    #[test]
+    fn classic_has_occasional_collages_and_long_fades() {
+        let config = super::super::classic::CONFIG;
+        assert!(config.motion.is_none());
+        assert_eq!(config.transitions, Transitions::Fade);
+        assert!(config.fade >= 1.8, "{}", config.fade);
+        let mut show = Slideshow::new(config, &StyleContext::new(Viewport::default(), 1.0));
+        let mut kinds = Vec::new();
+        for round in 0..300 {
+            for i in 0..show.photos_needed(0.0) {
+                // 16:9 landscapes (each one alone fills the screen).
+                show.on_photo(sim::photo((round * 4 + i) * 6 + 2), 0.0)
+                    .unwrap();
+            }
+            if show.take_tiles().len() > 1 {
+                kinds.push(show.last_mosaic.unwrap());
+            }
+        }
+        // About one slide in five, never the same template twice in a row.
+        assert!((35..95).contains(&kinds.len()), "{} of 300", kinds.len());
+        assert!(kinds.windows(2).all(|w| w[0] != w[1]), "{kinds:?}");
+        // Every slide changes with a plain cross-fade of `fade` seconds.
+        let slide = show.slide(Vec::new(), 0.0);
+        assert_eq!(slide.transition, Transition::Fade);
+        assert_eq!(slide.transition_time, config.fade);
     }
 
     #[test]

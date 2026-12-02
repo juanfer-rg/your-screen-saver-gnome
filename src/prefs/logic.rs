@@ -75,7 +75,7 @@ pub fn style_label(id: &str) -> Option<(String, String)> {
     let (name, description) = match id {
         "classic" => (
             gettext("Classic"),
-            gettext("Photos crossfade one after another, without motion"),
+            gettext("Photos crossfade slowly one after another, sometimes as a collage"),
         ),
         "ken_burns" => (
             gettext("Ken Burns"),
