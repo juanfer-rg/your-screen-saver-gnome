@@ -91,7 +91,7 @@ pub fn style_label(id: &str) -> Option<(String, String)> {
         ),
         "tunnel" => (
             gettext("Tunnel"),
-            gettext("Framed photos fly towards you out of a vanishing point"),
+            gettext("Photos fly towards you through a winding tunnel of stars"),
         ),
         "cube" => (
             gettext("Cube"),
