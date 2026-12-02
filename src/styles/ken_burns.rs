@@ -29,6 +29,7 @@ pub const CONFIG: SlideshowConfig = SlideshowConfig {
     },
     transitions: Transitions::Fade,
     wipe: 0.0,
+    mosaic: 0.0,
 };
 
 pub fn new(ctx: &StyleContext) -> Result<Box<dyn Style>> {

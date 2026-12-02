@@ -14,7 +14,9 @@ use rand::RngExt;
 
 use super::{FadeMask, Fit, Photo, PhotoSpec, Scene, SceneItem, Style, StyleContext, Viewport};
 use crate::saver::easing::{lerp, progress, Easing};
-use crate::saver::geometry::{fit_rect, inset_tile, pan_zoom_rect, panel_gap, panel_layout, Rect};
+use crate::saver::geometry::{
+    fit_rect, inset_tile, mosaic_layout, pan_zoom_rect, panel_gap, panel_layout, Rect,
+};
 
 /// Slow pan and zoom over a cover-fitted photo.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -32,15 +34,40 @@ pub struct Motion {
     pub zoom_in_only: bool,
 }
 
+/// The screen edge a new slide comes in from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Side {
+    Left,
+    Right,
+    Top,
+    Bottom,
+}
+
+impl Side {
+    pub const ALL: [Self; 4] = [Self::Left, Self::Right, Self::Top, Self::Bottom];
+
+    /// Unit vector pointing from the screen centre to this edge.
+    fn vector(self) -> (f32, f32) {
+        match self {
+            Self::Left => (-1.0, 0.0),
+            Self::Right => (1.0, 0.0),
+            Self::Top => (0.0, -1.0),
+            Self::Bottom => (0.0, 1.0),
+        }
+    }
+}
+
 /// How one slide replaces the previous one.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Transition {
     /// Cross-fade.
     Fade,
-    /// The new slide comes in from the right behind a soft, feathered edge,
-    /// sliding a little to the left, while the old one drifts left too
-    /// (like the Windows 11 Photos slideshow).
-    Wipe,
+    /// The new slide comes in from a side behind a soft, feathered edge,
+    /// sliding in a little, while the old one drifts the other way (like
+    /// the Windows 11 Photos slideshow).
+    Wipe(Side),
+    /// The new slide slides in from a side and pushes the old one out.
+    Push(Side),
 }
 
 /// Which transitions a slideshow uses.
@@ -48,9 +75,39 @@ pub enum Transition {
 pub enum Transitions {
     /// Always a cross-fade.
     Fade,
-    /// A soft wipe with probability `wipe`, otherwise a cross-fade (never
-    /// two wipes in a row).
-    Mixed { wipe: f64 },
+    /// A soft wipe with probability `wipe`, a push with probability `push`,
+    /// otherwise a cross-fade; sides are random and the same transition
+    /// never comes twice in a row.
+    Mixed { wipe: f64, push: f64 },
+}
+
+impl Transitions {
+    /// The transition after `previous` (`None` for the first slide, which
+    /// always fades in from black).
+    fn pick(self, previous: Option<Transition>, rng: &mut impl rand::Rng) -> Transition {
+        let (Self::Mixed { wipe, push }, Some(previous)) = (self, previous) else {
+            return Transition::Fade;
+        };
+        for _ in 0..8 {
+            let roll: f64 = rng.random_range(0.0..1.0);
+            let side = Side::ALL[rng.random_range(0..Side::ALL.len())];
+            let next = if roll < wipe {
+                Transition::Wipe(side)
+            } else if roll < wipe + push {
+                Transition::Push(side)
+            } else {
+                Transition::Fade
+            };
+            if next != previous {
+                return next;
+            }
+        }
+        if previous == Transition::Fade {
+            Transition::Wipe(Side::Right)
+        } else {
+            Transition::Fade
+        }
+    }
 }
 
 /// How many photos a slide shows.
@@ -78,14 +135,22 @@ pub struct SlideshowConfig {
     pub motion: Option<Motion>,
     pub layout: Layout,
     pub transitions: Transitions,
-    /// Seconds of a wipe (medium speed); `fade` is used for cross-fades.
+    /// Seconds of a wipe or push (medium speed); `fade` is used for
+    /// cross-fades.
     pub wipe: f64,
+    /// With [`Layout::Panels`], chance (`0..=1`) that a slide is a collage
+    /// ([`mosaic_layout`]) even when one photo would fill the screen.
+    pub mosaic: f64,
 }
 
-/// Width of the feathered edge of a wipe, as a fraction of the screen width.
+/// A collage is used only if it crops the photos less than this on average.
+const MOSAIC_MAX_CROP: f32 = 0.35;
+
+/// Width of the feathered edge of a wipe, as a fraction of the screen size
+/// along the wipe.
 const WIPE_FEATHER: f32 = 0.3;
 /// How far the incoming / outgoing slide moves during a wipe (fraction of
-/// the screen width).
+/// the screen size along the wipe).
 const WIPE_SLIDE_IN: f32 = 0.08;
 const WIPE_SLIDE_OUT: f32 = 0.04;
 
@@ -238,6 +303,21 @@ impl Slideshow {
             })
             .collect();
         let viewport = self.viewport.rect();
+        let collage =
+            self.config.mosaic > 0.0 && rand::rng().random_bool(self.config.mosaic.clamp(0.0, 1.0));
+        if let Some(mosaic) = collage
+            .then(|| mosaic_layout(&aspects, viewport, MOSAIC_MAX_CROP))
+            .flatten()
+            .filter(|m| m.photos.len() <= max)
+        {
+            log::debug!(
+                "{}: collage {:?}, {:.0}% cropped",
+                self.config.id,
+                mosaic.kind,
+                mosaic.crop * 100.0
+            );
+            return self.tiles_from(&mosaic.photos, &mosaic.rects);
+        }
         let Some(panel) = panel_layout(&aspects, viewport, max) else {
             return self
                 .queued
@@ -255,9 +335,16 @@ impl Slideshow {
                 panel.crop * 100.0
             );
         }
-        let mut tiles = Vec::with_capacity(panel.photos.len());
+        self.tiles_from(&panel.photos, &panel.rects)
+    }
+
+    /// Takes the queued photos `photos` (indices) and puts them in `rects`
+    /// (viewport coordinates).
+    fn tiles_from(&mut self, photos: &[usize], rects: &[Rect]) -> Vec<Tile> {
+        let viewport = self.viewport.rect();
+        let mut tiles = Vec::with_capacity(photos.len());
         // Remove from the back so the earlier indices stay valid.
-        for (&index, rect) in panel.photos.iter().zip(&panel.rects).rev() {
+        for (&index, rect) in photos.iter().zip(rects).rev() {
             let Some(photo) = self.queued.remove(index) else {
                 continue;
             };
@@ -290,17 +377,7 @@ impl Slideshow {
             }
         }
         let previous = self.current.as_ref().map(|s| s.transition);
-        let transition = match (self.config.transitions, previous) {
-            // The first slide fades in from black.
-            (_, None) | (Transitions::Fade, _) | (_, Some(Transition::Wipe)) => Transition::Fade,
-            (Transitions::Mixed { wipe }, Some(Transition::Fade)) => {
-                if rng.random_bool(wipe.clamp(0.0, 1.0)) {
-                    Transition::Wipe
-                } else {
-                    Transition::Fade
-                }
-            }
-        };
+        let transition = self.config.transitions.pick(previous, &mut rng);
         Slide {
             tiles,
             start,
@@ -313,18 +390,18 @@ impl Slideshow {
     fn transition_time(&self, slide: &Slide) -> f64 {
         match slide.transition {
             Transition::Fade => self.fade,
-            Transition::Wipe => self.wipe,
+            Transition::Wipe(_) | Transition::Push(_) => self.wipe,
         }
     }
 
-    /// Pushes the items of `slide` at `now` into `layer`, moved `dx`
-    /// logical pixels to the right and seen through `mask`.
+    /// Pushes the items of `slide` at `now` into `layer`, moved by
+    /// `offset` logical pixels and seen through `mask`.
     fn draw(
         &self,
         slide: &Slide,
         now: f64,
         layer: &mut crate::saver::scene::Layer,
-        dx: f32,
+        offset: (f32, f32),
         mask: Option<FadeMask>,
     ) {
         let viewport = self.viewport.rect();
@@ -339,11 +416,13 @@ impl Slideshow {
             // A thin line of background between photos that share a slide.
             let tile_box = inset_tile(tile_box, viewport, gap);
             let mut rect = self.rect(slide, tile, tile_box, now);
-            rect.x += dx;
             let mut tile_box = tile_box;
-            tile_box.x += dx;
+            for r in [&mut rect, &mut tile_box] {
+                r.x += offset.0;
+                r.y += offset.1;
+            }
             let mut item = SceneItem::texture(&tile.photo.texture, rect);
-            if slide.tiles.len() > 1 || dx != 0.0 {
+            if slide.tiles.len() > 1 || offset != (0.0, 0.0) {
                 item = item.clip(tile_box);
             }
             if let Some(mask) = mask {
@@ -442,41 +521,45 @@ impl Style for Slideshow {
         };
         let duration = self.transition_time(current);
         let background = scene.background;
+        let (width, height) = (self.viewport.width, self.viewport.height);
+        // Moves `amount` screen sizes towards `side`.
+        let shift = |side: Side, amount: f32| {
+            let (x, y) = side.vector();
+            (x * amount * width, y * amount * height)
+        };
         match (&self.previous, current.transition) {
-            (Some(previous), Transition::Wipe) => {
+            (Some(previous), Transition::Wipe(side)) => {
                 let e = Easing::InOutCubic.apply(progress(now, current.start, duration)) as f32;
-                let width = self.viewport.width;
-                let feather = width * WIPE_FEATHER;
-                // The edge sweeps from the right border to past the left one.
-                let edge = width - e * (width + feather);
-                let mask = FadeMask {
-                    start: (edge, 0.0),
-                    end: (edge + feather, 0.0),
-                    from: 0.0,
-                    to: 1.0,
-                };
-                self.draw(
-                    previous,
-                    now,
-                    scene.push_layer(1.0, None),
-                    -e * WIPE_SLIDE_OUT * width,
-                    None,
-                );
+                let mask = wipe_mask(side, e, width, height);
+                let old = shift(side, -e * WIPE_SLIDE_OUT);
+                self.draw(previous, now, scene.push_layer(1.0, None), old, None);
                 let layer = scene.push_layer(1.0, None);
                 // A masked background under the new slide hides the old one
                 // in the gaps between panels.
                 layer.push(SceneItem::color(background, self.viewport.rect()).mask(mask));
+                let new = shift(side, (1.0 - e) * WIPE_SLIDE_IN);
+                self.draw(current, now, layer, new, Some(mask));
+            }
+            (Some(previous), Transition::Push(side)) => {
+                let e = Easing::InOutCubic.apply(progress(now, current.start, duration)) as f32;
                 self.draw(
-                    current,
+                    previous,
                     now,
-                    layer,
-                    (1.0 - e) * WIPE_SLIDE_IN * width,
-                    Some(mask),
+                    scene.push_layer(1.0, None),
+                    shift(side, -e),
+                    None,
                 );
+                let layer = scene.push_layer(1.0, None);
+                let new = shift(side, 1.0 - e);
+                let mut cover = self.viewport.rect();
+                cover.x += new.0;
+                cover.y += new.1;
+                layer.push(SceneItem::color(background, cover));
+                self.draw(current, now, layer, new, None);
             }
             (previous, _) => {
                 if let Some(previous) = previous {
-                    self.draw(previous, now, scene.push_layer(1.0, None), 0.0, None);
+                    self.draw(previous, now, scene.push_layer(1.0, None), (0.0, 0.0), None);
                 }
                 let t = self
                     .config
@@ -485,7 +568,7 @@ impl Style for Slideshow {
                 // Inside the group, the black fill hides the outgoing photo
                 // where the incoming one is letterboxed: a true cross-fade.
                 let fill = previous.as_ref().map(|_| background);
-                self.draw(current, now, scene.push_layer(t, fill), 0.0, None);
+                self.draw(current, now, scene.push_layer(t, fill), (0.0, 0.0), None);
             }
         }
         Ok(())
@@ -494,6 +577,33 @@ impl Style for Slideshow {
     fn resize(&mut self, viewport: Viewport) -> Result<()> {
         self.viewport = viewport;
         Ok(())
+    }
+}
+
+/// Alpha mask of a wipe from `side` at eased progress `e`: opaque on the
+/// side the new slide comes from, transparent ahead of the feathered edge.
+fn wipe_mask(side: Side, e: f32, width: f32, height: f32) -> FadeMask {
+    let length = match side {
+        Side::Left | Side::Right => width,
+        Side::Top | Side::Bottom => height,
+    };
+    let feather = length * WIPE_FEATHER;
+    // Distance the edge has travelled from the side it starts at; it ends
+    // a feather past the opposite side.
+    let travelled = e * (length + feather);
+    let (edge, inner) = match side {
+        Side::Right | Side::Bottom => (length - travelled, length - travelled + feather),
+        Side::Left | Side::Top => (travelled, travelled - feather),
+    };
+    let point = |v: f32| match side {
+        Side::Left | Side::Right => (v, 0.0),
+        Side::Top | Side::Bottom => (0.0, v),
+    };
+    FadeMask {
+        start: point(edge),
+        end: point(inner),
+        from: 0.0,
+        to: 1.0,
     }
 }
 
@@ -532,15 +642,62 @@ mod tests {
         }
         let kinds: Vec<Transition> = kinds.into_iter().map(|(_, k)| k).collect();
         assert_eq!(kinds[0], Transition::Fade);
-        assert!(kinds
-            .windows(2)
-            .all(|w| !(w[0] == Transition::Wipe && w[1] == Transition::Wipe)));
-        let wipes = kinds.iter().filter(|k| **k == Transition::Wipe).count();
+        assert!(kinds.windows(2).all(|w| w[0] != w[1]), "{kinds:?}");
+        let count = |f: fn(&Transition) -> bool| kinds.iter().filter(|k| f(k)).count();
+        let wipes = count(|k| matches!(k, Transition::Wipe(_)));
+        let pushes = count(|k| matches!(k, Transition::Push(_)));
+        let fades = count(|k| *k == Transition::Fade);
         assert!(
-            wipes > 5 && wipes < kinds.len() - 5,
-            "{wipes} of {}",
-            kinds.len()
+            wipes > 5 && pushes > 5 && fades > 5,
+            "{wipes} {pushes} {fades}"
         );
+        // Every side is used.
+        for side in Side::ALL {
+            assert!(kinds.contains(&Transition::Wipe(side)), "{side:?}");
+        }
+    }
+
+    #[test]
+    fn wipe_mask_sweeps_across() {
+        let (w, h) = (1920.0, 1080.0);
+        for side in Side::ALL {
+            let alpha = |e: f32, p: (f32, f32)| {
+                let m = wipe_mask(side, e, w, h);
+                let axis = (m.end.0 - m.start.0, m.end.1 - m.start.1);
+                let len2 = axis.0 * axis.0 + axis.1 * axis.1;
+                let t = ((p.0 - m.start.0) * axis.0 + (p.1 - m.start.1) * axis.1) / len2;
+                m.from + (m.to - m.from) * t.clamp(0.0, 1.0)
+            };
+            let points = [(0.0, 0.0), (w / 2.0, h / 2.0), (w, h), (w, 0.0), (0.0, h)];
+            for p in points {
+                assert_eq!(alpha(0.0, p), 0.0, "{side:?} {p:?}: old slide at the start");
+                assert_eq!(alpha(1.0, p), 1.0, "{side:?} {p:?}: new slide at the end");
+            }
+            // Half-way, the new slide shows on the side it comes from.
+            let (x, y) = side.vector();
+            let near = (w / 2.0 + x * w * 0.45, h / 2.0 + y * h * 0.45);
+            let far = (w / 2.0 - x * w * 0.45, h / 2.0 - y * h * 0.45);
+            assert!(alpha(0.5, near) > 0.9 && alpha(0.5, far) < 0.1, "{side:?}");
+        }
+    }
+
+    #[test]
+    fn collages_are_frequent_with_landscapes() {
+        let config = super::super::windows_photos::CONFIG;
+        let mut show = Slideshow::new(config, &StyleContext::new(Viewport::default(), 1.0));
+        let mut sizes = Vec::new();
+        for round in 0..200 {
+            for i in 0..show.photos_needed(0.0) {
+                // 16:9 landscapes (each one alone fills the screen).
+                show.on_photo(sim::photo((round * 4 + i) * 6 + 2), 0.0)
+                    .unwrap();
+            }
+            sizes.push(show.take_tiles().len());
+        }
+        let collages = sizes.iter().filter(|&&n| n > 1).count();
+        // About `config.mosaic` of the slides.
+        assert!((60..140).contains(&collages), "{collages} of 200");
+        assert!(sizes.iter().all(|&n| n == 1 || n == 4), "{sizes:?}");
     }
 
     #[test]

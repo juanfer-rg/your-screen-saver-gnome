@@ -1,9 +1,10 @@
 //! Photos (Windows 11): modelled on the Windows 11 Photos slideshow. Each
-//! photo fills the screen and slowly zooms in while it is shown; photos
-//! change either with a cross-fade or with a soft wipe from the right (a
-//! feathered edge sweeps across while the new photo slides in a little).
-//! Portraits and panoramas share the slide with other photos, like in
-//! Classic, so there are no black bars.
+//! photo fills its space and slowly zooms in while it is shown. Slides
+//! change with a cross-fade, a soft wipe (a feathered edge sweeps across
+//! while the new slide slides in a little) or a push, from any side. About
+//! half the slides are collages (a 2 × 2 grid, or one large photo and two
+//! small ones); portraits and panoramas share the slide with other photos,
+//! like in Classic, so there are no black bars.
 
 use anyhow::Result;
 
@@ -29,8 +30,12 @@ pub const CONFIG: SlideshowConfig = SlideshowConfig {
     layout: Layout::Panels {
         max: MAX_PANEL_PHOTOS,
     },
-    transitions: Transitions::Mixed { wipe: 0.6 },
+    transitions: Transitions::Mixed {
+        wipe: 0.4,
+        push: 0.3,
+    },
     wipe: 1.2,
+    mosaic: 0.5,
 };
 
 pub fn new(ctx: &StyleContext) -> Result<Box<dyn Style>> {

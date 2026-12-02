@@ -325,6 +325,131 @@ pub fn panel_layout(aspects: &[f32], viewport: Rect, max: usize) -> Option<Panel
     })
 }
 
+/// Collage templates that put several photos on screen even when each one
+/// alone would fit it (see [`mosaic_layout`]). Every tile of a template has
+/// the same shape.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MosaicKind {
+    /// 2 × 2 grid: tiles with the screen's shape (ideal for landscapes).
+    Grid,
+    /// One large tile (2/3 of the width) and two stacked on the right.
+    BigLeft,
+    /// The same, mirrored.
+    BigRight,
+    /// One wide tile (2/3 of the height) over two side by side (panoramas).
+    BigTop,
+}
+
+impl MosaicKind {
+    pub const ALL: [Self; 4] = [Self::Grid, Self::BigLeft, Self::BigRight, Self::BigTop];
+
+    /// Tiles of the template in `viewport`; the first one is the large one.
+    pub fn rects(self, v: Rect) -> Vec<Rect> {
+        let (w, h) = (v.width, v.height);
+        match self {
+            Self::Grid => {
+                let (hw, hh) = (w / 2.0, h / 2.0);
+                vec![
+                    Rect::new(v.x, v.y, hw, hh),
+                    Rect::new(v.x + hw, v.y, w - hw, hh),
+                    Rect::new(v.x, v.y + hh, hw, h - hh),
+                    Rect::new(v.x + hw, v.y + hh, w - hw, h - hh),
+                ]
+            }
+            Self::BigLeft | Self::BigRight => {
+                let big = w * 2.0 / 3.0;
+                let hh = h / 2.0;
+                let (bx, sx) = if self == Self::BigLeft {
+                    (v.x, v.x + big)
+                } else {
+                    (v.x + w - big, v.x)
+                };
+                vec![
+                    Rect::new(bx, v.y, big, h),
+                    Rect::new(sx, v.y, w - big, hh),
+                    Rect::new(sx, v.y + hh, w - big, h - hh),
+                ]
+            }
+            Self::BigTop => {
+                let big = h * 2.0 / 3.0;
+                let hw = w / 2.0;
+                vec![
+                    Rect::new(v.x, v.y, w, big),
+                    Rect::new(v.x, v.y + big, hw, h - big),
+                    Rect::new(v.x + hw, v.y + big, w - hw, h - big),
+                ]
+            }
+        }
+    }
+}
+
+/// Photos laid out as a collage by [`mosaic_layout`].
+#[derive(Debug, Clone, PartialEq)]
+pub struct Mosaic {
+    pub kind: MosaicKind,
+    /// Indices into the `aspects` given to [`mosaic_layout`], in order;
+    /// always starts with 0 (which gets the large tile).
+    pub photos: Vec<usize>,
+    /// One tile per photo, tiling the viewport exactly.
+    pub rects: Vec<Rect>,
+    /// Average fraction of each photo cropped away.
+    pub crop: f32,
+}
+
+/// Fraction of a photo with aspect `photo` cropped away when it covers a
+/// box with aspect `tile` (both width / height).
+pub fn cover_crop(photo: f32, tile: f32) -> f32 {
+    if !(photo.is_finite() && tile.is_finite() && photo > 0.0 && tile > 0.0) {
+        return 1.0;
+    }
+    1.0 - (photo / tile).min(tile / photo)
+}
+
+/// The collage template that crops photo 0 of `aspects` (width / height)
+/// plus the best-matching photos among the next ones the least, or `None`
+/// if there are not enough valid photos or every template crops more than
+/// `max_crop` on average.
+pub fn mosaic_layout(aspects: &[f32], viewport: Rect, max_crop: f32) -> Option<Mosaic> {
+    if viewport.width <= 0.0 || viewport.height <= 0.0 {
+        return None;
+    }
+    let valid = |a: f32| a.is_finite() && a > 0.0;
+    if !aspects.first().is_some_and(|a| valid(*a)) {
+        return None;
+    }
+    let candidates = aspects.len().min(MAX_PANEL_CANDIDATES);
+    let mut best: Option<Mosaic> = None;
+    for kind in MosaicKind::ALL {
+        let rects = kind.rects(viewport);
+        let tile = rects[0].width / rects[0].height;
+        // Photo 0, then the partners that fit this tile shape best.
+        let mut partners: Vec<usize> = (1..candidates).filter(|&i| valid(aspects[i])).collect();
+        partners.sort_by(|&a, &b| {
+            cover_crop(aspects[a], tile).total_cmp(&cover_crop(aspects[b], tile))
+        });
+        if partners.len() + 1 < rects.len() {
+            continue;
+        }
+        let mut photos: Vec<usize> = partners[..rects.len() - 1].to_vec();
+        photos.sort_unstable();
+        photos.insert(0, 0);
+        let crop = photos
+            .iter()
+            .map(|&i| cover_crop(aspects[i], tile))
+            .sum::<f32>()
+            / photos.len() as f32;
+        if crop <= max_crop && best.as_ref().is_none_or(|b| crop < b.crop - 1e-6) {
+            best = Some(Mosaic {
+                kind,
+                photos,
+                rects,
+                crop,
+            });
+        }
+    }
+    best
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -534,5 +659,51 @@ mod tests {
         // A landscape that already fills the screen goes alone.
         let p = panel_layout(&[wide, 0.5, 0.5], vp, MAX_PANEL_PHOTOS).unwrap();
         assert_eq!(p.photos, vec![0]);
+    }
+
+    #[test]
+    fn mosaic_templates_tile_the_viewport() {
+        let vp = Rect::new(10.0, 20.0, 1920.0, 1080.0);
+        for kind in MosaicKind::ALL {
+            let rects = kind.rects(vp);
+            let area: f32 = rects.iter().map(|r| r.width * r.height).sum();
+            assert!(approx(area, vp.width * vp.height), "{kind:?}");
+            for r in &rects {
+                assert!(vp.contains_rect(r), "{kind:?}: {r:?}");
+                // Every tile of a template has the same shape.
+                let a = r.width / r.height;
+                let first = rects[0].width / rects[0].height;
+                assert!((a - first).abs() < 1e-3, "{kind:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn landscapes_make_a_grid() {
+        let vp = Rect::from_size(1920.0, 1080.0);
+        let wide = 16.0 / 9.0;
+        let m = mosaic_layout(&[wide, wide, wide, wide], vp, 0.4).unwrap();
+        assert_eq!(m.kind, MosaicKind::Grid);
+        assert_eq!(m.photos, vec![0, 1, 2, 3]);
+        assert!(m.crop < 1e-3);
+        // 3:2 photos fit the large + small tiles (≈1.19) better than a grid.
+        let m = mosaic_layout(&[1.3, 1.25, 1.2, f32::NAN], vp, 0.4).unwrap();
+        assert!(matches!(m.kind, MosaicKind::BigLeft | MosaicKind::BigRight));
+        assert_eq!(m.photos, vec![0, 1, 2]);
+        // Panoramas go on top.
+        let m = mosaic_layout(&[2.7, 2.6, 2.5], vp, 0.4).unwrap();
+        assert_eq!(m.kind, MosaicKind::BigTop);
+    }
+
+    #[test]
+    fn mosaic_needs_enough_matching_photos() {
+        let vp = Rect::from_size(1920.0, 1080.0);
+        assert!(mosaic_layout(&[1.5, 1.5], vp, 0.4).is_none());
+        assert!(mosaic_layout(&[f32::NAN, 1.5, 1.5, 1.5], vp, 0.4).is_none());
+        // Portraits would be cropped too much in any collage.
+        assert!(mosaic_layout(&[0.5, 0.5, 0.5, 0.5], vp, 0.4).is_none());
+        // Photo 0 always comes first, partners keep their order.
+        let m = mosaic_layout(&[1.7, 0.5, 1.8, 1.7, 1.78], vp, 0.4).unwrap();
+        assert_eq!(m.photos, vec![0, 2, 3, 4]);
     }
 }
