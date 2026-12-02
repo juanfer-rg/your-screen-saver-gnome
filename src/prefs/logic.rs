@@ -61,7 +61,9 @@ pub const STYLE_ORDER: &[&str] = &[
     "ken_burns",
     "windows_photos",
     "floating",
-    "reflections",
+    "tunnel",
+    "cube",
+    "masonry",
     "photo_wall",
     "shifting_tiles",
     "vintage_prints",
@@ -81,15 +83,23 @@ pub fn style_label(id: &str) -> Option<(String, String)> {
         ),
         "windows_photos" => (
             gettext("Photos (Windows 11)"),
-            gettext("A long crossfade with a gentle pan and zoom"),
+            gettext("Moving photos and collages with fades, wipes and pushes"),
         ),
         "floating" => (
             gettext("Floating"),
             gettext("Framed photos drift up the screen at different depths"),
         ),
-        "reflections" => (
-            gettext("Reflections"),
-            gettext("A carousel of photos reflected on a glossy floor"),
+        "tunnel" => (
+            gettext("Tunnel"),
+            gettext("Framed photos fly towards you out of a vanishing point"),
+        ),
+        "cube" => (
+            gettext("Cube"),
+            gettext("A 3D cube turns in every direction to show new photos"),
+        ),
+        "masonry" => (
+            gettext("Board"),
+            gettext("Columns of photos with rounded corners scrolling up"),
         ),
         "photo_wall" => (
             gettext("Photo Wall"),

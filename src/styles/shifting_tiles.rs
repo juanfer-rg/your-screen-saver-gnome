@@ -285,8 +285,14 @@ impl ShiftingTiles {
                     };
                     let (cx, cy) = rect.center();
                     let depth = 4.0 * rect.width.max(rect.height);
-                    let transform =
-                        transform_around(cx, cy, |t| t.perspective(depth).rotate_3d(angle, &axis));
+                    // Shrink the tile as its near edge comes forward, so it
+                    // never grows past its own box: GSK draws a 3D-transformed
+                    // item wrongly where it crosses the screen edge.
+                    let half = if horizontal { rect.width } else { rect.height } / 2.0;
+                    let k = 1.0 - half * angle.to_radians().sin().abs() / depth;
+                    let transform = transform_around(cx, cy, |t| {
+                        t.perspective(depth).rotate_3d(angle, &axis).scale(k, k)
+                    });
                     layer.push(
                         Self::photo_item(shown, rect, (0.0, 0.0)).transform(transform.clone()),
                     );

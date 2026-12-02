@@ -53,13 +53,15 @@ pub use crate::saver::scene::{FadeMask, Scene, SceneItem, Shadow, Viewport};
 
 mod classic;
 mod common;
+mod cube;
 mod floating;
 mod ken_burns;
+mod masonry;
 mod photo_wall;
-mod reflections;
 mod shifting_tiles;
 mod slideshow;
 mod sliding_panels;
+mod tunnel;
 mod vintage_prints;
 mod windows_photos;
 
@@ -223,8 +225,16 @@ static REGISTRY: &[StyleInfo] = &[
         constructor: Some(floating::new),
     },
     StyleInfo {
-        id: reflections::ID,
-        constructor: Some(reflections::new),
+        id: tunnel::ID,
+        constructor: Some(tunnel::new),
+    },
+    StyleInfo {
+        id: cube::ID,
+        constructor: Some(cube::new),
+    },
+    StyleInfo {
+        id: masonry::ID,
+        constructor: Some(masonry::new),
     },
     StyleInfo {
         id: photo_wall::ID,
@@ -273,6 +283,9 @@ pub fn normalize_id(id: &str) -> String {
     match id.as_str() {
         "photos" | "windows" | "windows_11" | "windows11" => "windows_photos".into(),
         "kenburns" => "ken_burns".into(),
+        // Removed style: whoever had it gets Classic without a warning.
+        "reflections" => CLASSIC.into(),
+        "pinterest" | "board" => "masonry".into(),
         _ => id,
     }
 }
@@ -444,7 +457,7 @@ mod tests {
     #[test]
     fn ids_are_canonical_and_unique() {
         let ids: Vec<_> = ids().collect();
-        assert_eq!(ids.len(), 9);
+        assert_eq!(ids.len(), 11);
         for id in &ids {
             assert_eq!(normalize_id(id), *id);
         }
@@ -490,7 +503,14 @@ mod tests {
 
     #[test]
     fn thumbnail_styles_ask_for_small_textures() {
-        for id in ["floating", "photo_wall", "shifting_tiles", "vintage_prints"] {
+        for id in [
+            "floating",
+            "photo_wall",
+            "shifting_tiles",
+            "vintage_prints",
+            "tunnel",
+            "masonry",
+        ] {
             let spec = create(id, &ctx()).photo_spec();
             assert!(spec.scale <= 0.56, "{id}: {spec:?}");
         }

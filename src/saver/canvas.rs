@@ -109,11 +109,18 @@ pub fn draw_scene(snapshot: &gtk::Snapshot, scene: &Scene, width: f32, height: f
         if grouped {
             snapshot.push_opacity(f64::from(layer.opacity));
         }
+        if let Some(transform) = &layer.transform {
+            snapshot.save();
+            snapshot.transform(Some(transform));
+        }
         if let Some(fill) = &layer.fill {
             snapshot.append_color(fill, &bounds);
         }
         for item in &layer.items {
             draw_item(snapshot, item);
+        }
+        if layer.transform.is_some() {
+            snapshot.restore();
         }
         if grouped {
             snapshot.pop();
@@ -130,13 +137,32 @@ fn draw_item(snapshot: &gtk::Snapshot, item: &SceneItem) {
     if let Some(transform) = &item.transform {
         snapshot.transform(Some(transform));
     }
-    if let Some(clip) = &item.clip {
-        snapshot.push_clip(&clip.to_graphene());
-    }
     let faded = item.opacity < 1.0;
     if faded {
         snapshot.push_opacity(f64::from(item.opacity));
     }
+    // The shadow goes outside the clip, so it is drawn first.
+    if let Some(shadow) = &item.shadow {
+        let outline = gsk::RoundedRect::from_rect(rect, item.corner_radius);
+        snapshot.append_outset_shadow(
+            &outline,
+            &shadow.color,
+            shadow.dx,
+            shadow.dy,
+            shadow.spread,
+            shadow.blur,
+        );
+    }
+    let clipped = if item.corner_radius > 0.0 {
+        let area = item.clip.unwrap_or(item.rect).to_graphene();
+        snapshot.push_rounded_clip(&gsk::RoundedRect::from_rect(area, item.corner_radius));
+        true
+    } else if let Some(clip) = &item.clip {
+        snapshot.push_clip(&clip.to_graphene());
+        true
+    } else {
+        false
+    };
     if let Some(mask) = &item.mask {
         // The mask is recorded first, then the source, each ending at a pop.
         snapshot.push_mask(gsk::MaskMode::Alpha);
@@ -152,17 +178,6 @@ fn draw_item(snapshot: &gtk::Snapshot, item: &SceneItem) {
         );
         snapshot.pop();
     }
-    if let Some(shadow) = &item.shadow {
-        let outline = gsk::RoundedRect::from_rect(rect, 0.0);
-        snapshot.append_outset_shadow(
-            &outline,
-            &shadow.color,
-            shadow.dx,
-            shadow.dy,
-            shadow.spread,
-            shadow.blur,
-        );
-    }
     match &item.content {
         Content::Texture(texture) => snapshot.append_scaled_texture(texture, item.filter, &rect),
         Content::Color(color) => snapshot.append_color(color, &rect),
@@ -170,10 +185,10 @@ fn draw_item(snapshot: &gtk::Snapshot, item: &SceneItem) {
     if item.mask.is_some() {
         snapshot.pop();
     }
-    if faded {
+    if clipped {
         snapshot.pop();
     }
-    if item.clip.is_some() {
+    if faded {
         snapshot.pop();
     }
     snapshot.restore();
