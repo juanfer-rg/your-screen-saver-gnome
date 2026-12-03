@@ -99,7 +99,7 @@ pub fn style_label(id: &str) -> Option<(String, String)> {
         ),
         "masonry" => (
             gettext("Board"),
-            gettext("Columns of photos with rounded corners scrolling up"),
+            gettext("Columns of photos scrolling up, some growing across several columns"),
         ),
         "photo_wall" => (
             gettext("Photo Wall"),
