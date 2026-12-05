@@ -23,13 +23,15 @@ Directory: `/mnt/XFiles/Projects/YourScreenSaver`. App ID: `io.github.juanfer_rg
 
 Repository: `origin` = `github.com/juanfer-rg/your-screen-saver-gnome`; `main` in sync with `origin/main`. All stage branches and worktrees were deleted after merging; only `main` remains.
 
+**Workflow from v0.1.1 on:** no more worktrees or side branches. All work, including child sessions, happens directly on `main` in `/mnt/XFiles/Projects/YourScreenSaver`, one session at a time.
+
 **Release v0.1.0** (2026-12-05): GitHub release from `main`, created by the user in the web UI, with `your-screen-saver_0.1.0-1_amd64.deb` (SHA-256 `3a6275fae0078c5f329136f5a6d3eca3ce1b8ba4b5e71107233ce6743a3670b1`) and `your-screen-saver-0.1.0-1.x86_64.rpm` (SHA-256 `24b6f98c0b64b7deed8490d6c190ab224ab20c4e7c74c0d2362cd0542d582259`), both built with `make deb-container` / `make rpm-container` (glibc ≤ 2.35). Packages built directly on 26.04 need glibc 2.43 and must not be released. The repository answered 404 to anonymous requests on 2026-12-05, so the public release page could not be checked.
 
-**v0.1.1** (branch `fix-v0.1.1`, not released yet): fixes the memory kept after closing (glibc arena fragmentation: fixed `M_MMAP_THRESHOLD` + `malloc_trim` after teardown; Photo Wall / Classic / Shifting Tiles / Masonry stay at ~125 MB after 4 cycles each, v0.1.0 kept 300–580 MB) and the English catalog (fuzzy msgmerge matches; `msgmerge --no-fuzzy-matching`, `make check-po` in `make lint`). See `CHANGELOG.md`. Measure with `make mem-check`.
+**Release v0.1.1** (2026-12-05, published by the user from branch `fix-v0.1.1`, then fast-forwarded into `main` and the branch deleted): fixes the memory kept after closing (glibc arena fragmentation: fixed `M_MMAP_THRESHOLD` + `malloc_trim` after teardown; Photo Wall / Classic / Shifting Tiles / Masonry stay at ~125 MB after 4 cycles each, v0.1.0 kept 300–580 MB) and the English catalog (fuzzy msgmerge matches; `msgmerge --no-fuzzy-matching`, `make check-po` in `make lint`). See `CHANGELOG.md`. Measure with `make mem-check`.
 
 **Test photos:** all manual tests and previews use `/mnt/XFiles/CloudFiles/Mega/Wallpapers` (1,880 photos, 4.3 GB, JPG/JPEG/PNG, no subfolders), set in the dev GSettings (`source-mode=folder`, `folder-path`). It is also the large-folder stress test: unlimited folder mode, fast first photo, no memory growth. The schema default stays `''` (= the user's Pictures folder) because the package is public.
 
-Next (after v0.1.1): release v0.1.1 from `main` once merged; remaining GSK cost is rotation: a rotated (or 3D) item is drawn through a fresh offscreen image every frame (perf: ~40 % of the render thread in amdgpu ioctls, vkCreateImage/vkDestroyImage); Floating, Vintage Prints and Tunnel tilt their photos, Photo Wall no longer does (user's choice); make the repository public if it is meant to be (it answered 404 anonymously); Preview launched from prefs showed only on eDP-1, not HDMI-1; try the multi-select "Add photos" dialog by hand; check that prefs lists the new styles and not Reflections; test the packages on real Ubuntu 24.04 and Fedora systems.
+Next (after v0.1.1): remaining GSK cost is rotation: a rotated (or 3D) item is drawn through a fresh offscreen image every frame (perf: ~40 % of the render thread in amdgpu ioctls, vkCreateImage/vkDestroyImage); Floating, Vintage Prints and Tunnel tilt their photos, Photo Wall no longer does (user's choice); make the repository public if it is meant to be (it answered 404 anonymously); Preview launched from prefs showed only on eDP-1, not HDMI-1; try the multi-select "Add photos" dialog by hand; check that prefs lists the new styles and not Reflections; test the packages on real Ubuntu 24.04 and Fedora systems.
 
 ## Architecture: Rust app plus a minimal helper extension
 - **Everything in Rust** (one `your-screen-saver` binary): idle daemon, photo loading and decoding, rendering and animation, preferences.
@@ -74,7 +76,7 @@ tests/source.rs            tempdir: recursive or not, filters, 100 cap in files 
 ```
 
 ## Stages (each one in its own child session)
-The folder was not a git repository: Stage 1 runs `git init` and makes the first commit, so every child session works in its **own worktree/branch** and they do not overwrite each other's files. When a stage is done its diff is reviewed and tested, and (with the user's OK) merged into `main` before the stages that depend on it start.
+The folder was not a git repository: Stage 1 runs `git init` and makes the first commit, so every child session worked in its **own worktree/branch** (Stages 1–6 and v0.1.1 only; since then everything is done on `main`). When a stage is done its diff is reviewed and tested, and (with the user's OK) merged into `main` before the stages that depend on it start.
 
 ```
 Stage 1 ──┬─> Stage 2 ──┬─> Stage 3 ──┐
