@@ -17,7 +17,7 @@ UNIT        := yourscreensaver.service
 DEV_ENV     := GSETTINGS_SCHEMA_DIR=$(CURDIR)/data YOURSCREENSAVER_LOCALEDIR=$(LOCALE_DIR)
 
 .PHONY: build run preview daemon test lint ext-lint fmt schemas install-dev uninstall-dev ext-enable ext-disable \
-	logs pot po mo clean
+	logs pot po mo desktop release deb rpm deb-container rpm-container clean
 
 build:
 	cargo build
@@ -92,12 +92,14 @@ pot:
 		--msgid-bugs-address= -o $(POT) $(filter %.xml,$(POTFILES))
 	xgettext -j --from-code=UTF-8 -L C -k -kgettext -kngettext:1,2 -kpgettext:1c,2 \
 		--add-comments=Translators -o $(POT) $(filter %.rs,$(POTFILES))
+	xgettext -j --from-code=UTF-8 -L Desktop -o $(POT) $(filter %.desktop,$(POTFILES))
 
 ## Merge the template into every po/<lang>.po (creating the ones listed in LINGUAS that are missing).
 po: pot
 	@for lang in $(LINGUAS); do \
 		if [ -f po/$$lang.po ]; then \
 			echo "msgmerge $$lang"; msgmerge -q -U --backup=none po/$$lang.po $(POT); \
+			msgattrib --no-obsolete -o po/$$lang.po po/$$lang.po; \
 		else \
 			echo "msginit $$lang"; msginit --no-translator -l $$lang -i $(POT) -o po/$$lang.po; \
 		fi; done
@@ -107,6 +109,43 @@ mo:
 	@for lang in $(LINGUAS); do \
 		mkdir -p $(LOCALE_DIR)/$$lang/LC_MESSAGES; \
 		msgfmt --check -o $(LOCALE_DIR)/$$lang/LC_MESSAGES/$(DOMAIN).mo po/$$lang.po; done
+
+## Merge the translations into the .desktop files (target/desktop/).
+DESKTOP_FILES := data/$(APP_ID).desktop data/$(APP_ID).Daemon.desktop
+desktop:
+	@mkdir -p target/desktop
+	@for f in $(DESKTOP_FILES); do \
+		msgfmt --desktop -d po --template $$f -o target/desktop/$$(basename $$f); done
+
+release: mo desktop
+	glib-compile-schemas --strict --dry-run data/
+	cargo build --release
+
+## Build dist/yourscreensaver_<version>-1_<arch>.deb (installs cargo-deb if missing).
+## For a .deb that also runs on Ubuntu 24.04, use `make deb-container` instead.
+deb: release
+	@command -v cargo-deb >/dev/null || cargo install cargo-deb
+	@mkdir -p dist
+	cargo deb --no-build -o dist/
+
+## Build dist/yourscreensaver-<version>-1.<arch>.rpm (installs cargo-generate-rpm if missing).
+rpm: release
+	@command -v cargo-generate-rpm >/dev/null || cargo install cargo-generate-rpm
+	@mkdir -p dist
+	cargo generate-rpm -o dist/
+
+## Build the .deb inside an ubuntu:24.04 container (podman or docker), so it links
+## against the oldest supported glibc/GTK and runs on 24.04 and 26.04 alike.
+CONTAINER ?= $(shell command -v podman || command -v docker)
+deb-container:
+	$(CONTAINER) run --rm -v $(CURDIR):/src:Z -w /src docker.io/library/ubuntu:24.04 \
+		bash packaging/build-deb-in-container.sh
+
+## Build the .rpm inside a Fedora container, linked against Fedora's libraries.
+FEDORA ?= 42
+rpm-container:
+	$(CONTAINER) run --rm -v $(CURDIR):/src:Z -w /src registry.fedoraproject.org/fedora:$(FEDORA) \
+		bash packaging/build-rpm-in-container.sh
 
 clean:
 	cargo clean

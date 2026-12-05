@@ -30,30 +30,50 @@ Supported formats: JPEG, PNG, WebP, GIF, BMP and TIFF.
 ## Installation
 
 Download the package for your distribution from the
-[Releases](https://github.com/juanfer-rg/your-screen-server-gnome/releases) page and
-install it.
+[Releases](https://github.com/juanfer-rg/your-screen-saver-gnome/releases) page and
+install it. A single package contains the application, its background service and the
+helper GNOME Shell extension.
 
-On Ubuntu or Debian:
+On Ubuntu (24.04 or later) or Debian, open the `.deb` with App Center, or run:
 
 ```bash
 sudo apt install ./yourscreensaver_*.deb
 ```
 
-On Fedora:
+On Fedora (40 or later):
 
 ```bash
 sudo dnf install ./yourscreensaver-*.rpm
 ```
 
-Then log out and back in once. Open **YourScreenSaver** from the app grid to pick your
-photos and a style.
+The package compiles the GSettings schema and enables the `yourscreensaver.service` systemd
+user service for every user (`systemctl --global enable`).
+
+**Then log out and back in once.** GNOME Shell on Wayland only discovers new extensions at
+login, and the service starts with your next graphical session. After that, open
+**YourScreenSaver** from the app grid to pick your photos and a style.
 
 ### Why a GNOME Shell extension is included
 
 On Wayland, an application cannot bring its own window in front of the one you are using.
-The package therefore ships a tiny helper extension whose only job is to raise the
-screensaver window above everything else. YourScreenSaver enables it for you the first time
-you open it. If you turn it off, the preferences window shows a button to turn it back on.
+The package therefore ships a tiny helper extension
+(`yourscreensaver-helper@juanfer-rg.github.io`, installed in
+`/usr/share/gnome-shell/extensions/`) whose only job is to raise the screensaver window
+above everything else.
+
+You do not need the Extensions app: the first time you open YourScreenSaver after logging
+back in, it enables the helper for you through GNOME Shell's D-Bus interface. If you turn it
+off later, the **General** page of the preferences shows a warning with an **Enable** button.
+You can also check it from a terminal with `yourscreensaver helper` (add `--enable` to turn
+it on). Without the helper the screensaver still works, but it may open behind the active
+window.
+
+### Tested platforms
+
+The packages were built and tested on Ubuntu 26.04 (GNOME 50, Wayland, two monitors).
+Ubuntu 24.04 (GNOME 46) and Fedora (GNOME 46–50) are supported targets that could not be
+tested on real hardware yet: the binary only uses GTK 4.14 and libadwaita 1.5 APIs and the
+helper extension declares GNOME Shell 46–50, but please report any problem you find there.
 
 ## Usage
 
@@ -74,9 +94,23 @@ gsettings list-recursively io.github.juanfer_rg.YourScreenSaver
 
 ## Uninstallation
 
-Remove the `yourscreensaver` package with `sudo apt remove yourscreensaver` or
-`sudo dnf remove yourscreensaver`. This removes the application, its background service and
-the helper extension.
+On Ubuntu or Debian:
+
+```bash
+sudo apt remove yourscreensaver
+```
+
+On Fedora:
+
+```bash
+sudo dnf remove yourscreensaver
+```
+
+This removes the application, the helper extension and the schema, and disables the
+service for every user. A daemon that is already running stops when you log out (or run
+`systemctl --user stop yourscreensaver.service`). Your settings stay in your user's dconf
+database; remove them with `gsettings reset-recursively io.github.juanfer_rg.YourScreenSaver`
+before uninstalling if you want a clean slate.
 
 ## Building from source
 
@@ -112,6 +146,36 @@ only discovers new extensions at login, so log out and back in once, then run
 `make daemon` runs the idle daemon in the foreground with the development schema (only one
 daemon runs per session). `make logs` follows the systemd service and GNOME Shell's log,
 where the helper extension reports errors.
+
+### Packages
+
+```bash
+make deb    # dist/yourscreensaver_<version>-1_amd64.deb
+make rpm    # dist/yourscreensaver-<version>-1.x86_64.rpm
+```
+
+Both targets build the release binary, compile the translations and merge them into the
+`.desktop` files, and install `cargo-deb` / `cargo-generate-rpm` with `cargo install` if
+they are missing. The packaging metadata lives in `Cargo.toml`
+(`[package.metadata.deb]` and `[package.metadata.generate-rpm]`) and the maintainer scripts
+in `packaging/`.
+
+A package links against the C libraries of the system it is built on, so build each one on
+the oldest system it has to run on:
+
+- `make deb-container` builds the `.deb` in an `ubuntu:24.04` container (podman or docker),
+  so the same package installs on Ubuntu 24.04 and 26.04. A `.deb` built directly on 26.04
+  needs 26.04's glibc.
+- `make rpm-container` builds the `.rpm` in a Fedora container (`FEDORA=42` by default;
+  pass another release with `make rpm-container FEDORA=41`).
+
+The containers keep their toolchain and build files in `target/ubuntu-24.04/` and
+`target/fedora/`, so they never mix with your host build.
+
+## License
+
+YourScreenSaver is free software, released under the GNU General Public License, version 3
+or (at your option) any later version. See [LICENSE](LICENSE).
 
 ## Translations
 

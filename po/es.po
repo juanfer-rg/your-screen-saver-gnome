@@ -4,8 +4,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: yourscreensaver 0.1.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-20 18:19-0500\n"
-"PO-Revision-Date: 2026-11-20 18:19-0500\n"
+"POT-Creation-Date: 2026-12-05 03:07-0500\n"
+"PO-Revision-Date: 2026-12-05 03:00-0500\n"
 "Last-Translator: YourScreenSaver contributors\n"
 "Language-Team: none\n"
 "Language: es\n"
@@ -20,25 +20,36 @@ msgstr "Fuente de fotos"
 
 #: data/io.github.juanfer_rg.YourScreenSaver.gschema.xml:19
 msgid "Show every photo in a folder, or a hand-picked list of photos."
-msgstr "Mostrar todas las fotos de una carpeta o una lista de fotos elegidas a mano."
+msgstr ""
+"Mostrar todas las fotos de una carpeta o una lista de fotos elegidas a mano."
 
 #: data/io.github.juanfer_rg.YourScreenSaver.gschema.xml:23
 msgid "Photo folder"
 msgstr "Carpeta de fotos"
 
 #: data/io.github.juanfer_rg.YourScreenSaver.gschema.xml:24
-msgid "Absolute path of the folder to show photos from. Empty means the user’s Pictures folder."
-msgstr "Ruta absoluta de la carpeta de la que se muestran las fotos. Vacía significa la carpeta Imágenes del usuario."
+msgid ""
+"Absolute path of the folder to show photos from. Empty means the user’s "
+"Pictures folder."
+msgstr ""
+"Ruta absoluta de la carpeta de la que se muestran las fotos. Vacía significa "
+"la carpeta Imágenes del usuario."
 
 #: data/io.github.juanfer_rg.YourScreenSaver.gschema.xml:28
+#: src/prefs/source_page.rs:80
 msgid "Include subfolders"
 msgstr "Incluir subcarpetas"
 
 #: data/io.github.juanfer_rg.YourScreenSaver.gschema.xml:29
-msgid "Also show photos found in subfolders of the photo folder. There is no limit on the number of photos."
-msgstr "Mostrar también las fotos de las subcarpetas de la carpeta de fotos. No hay límite en la cantidad de fotos."
+msgid ""
+"Also show photos found in subfolders of the photo folder. There is no limit "
+"on the number of photos."
+msgstr ""
+"Mostrar también las fotos de las subcarpetas de la carpeta de fotos. No hay "
+"límite en la cantidad de fotos."
 
 #: data/io.github.juanfer_rg.YourScreenSaver.gschema.xml:33
+#: src/prefs/source_page.rs:30
 msgid "Individual photos"
 msgstr "Fotos individuales"
 
@@ -47,14 +58,19 @@ msgid "Absolute paths of hand-picked photos (at most 100)."
 msgstr "Rutas absolutas de las fotos elegidas a mano (máximo 100)."
 
 #: data/io.github.juanfer_rg.YourScreenSaver.gschema.xml:40
+#: src/prefs/style_page.rs:15 src/prefs/style_page.rs:21
 msgid "Style"
 msgstr "Estilo"
 
 #: data/io.github.juanfer_rg.YourScreenSaver.gschema.xml:41
-msgid "Identifier of the screensaver style, for example “classic” or “ken-burns”."
-msgstr "Identificador del estilo del salvapantallas, por ejemplo «classic» o «ken-burns»."
+msgid ""
+"Identifier of the screensaver style, for example “classic” or “ken-burns”."
+msgstr ""
+"Identificador del estilo del salvapantallas, por ejemplo «classic» o «ken-"
+"burns»."
 
 #: data/io.github.juanfer_rg.YourScreenSaver.gschema.xml:45
+#: src/prefs/style_page.rs:82
 msgid "Shuffle photos"
 msgstr "Orden aleatorio"
 
@@ -63,6 +79,7 @@ msgid "Show the photos in random order."
 msgstr "Mostrar las fotos en orden aleatorio."
 
 #: data/io.github.juanfer_rg.YourScreenSaver.gschema.xml:50
+#: src/prefs/style_page.rs:90
 msgid "Speed"
 msgstr "Velocidad"
 
@@ -76,9 +93,12 @@ msgstr "Iniciar tras"
 
 #: data/io.github.juanfer_rg.YourScreenSaver.gschema.xml:59
 msgid "Minutes of inactivity before the screensaver starts. 0 means never."
-msgstr "Minutos de inactividad antes de que se inicie el salvapantallas. 0 significa nunca."
+msgstr ""
+"Minutos de inactividad antes de que se inicie el salvapantallas. 0 significa "
+"nunca."
 
 #: data/io.github.juanfer_rg.YourScreenSaver.gschema.xml:63
+#: src/prefs/general_page.rs:56
 msgid "Show clock"
 msgstr "Mostrar reloj"
 
@@ -95,6 +115,7 @@ msgid "Use the 24-hour format for the clock."
 msgstr "Usar el formato de 24 horas para el reloj."
 
 #: data/io.github.juanfer_rg.YourScreenSaver.gschema.xml:73
+#: src/prefs/general_page.rs:82
 msgid "Require password"
 msgstr "Pedir contraseña"
 
@@ -108,22 +129,349 @@ msgstr "Periodo de gracia de la contraseña"
 
 #: data/io.github.juanfer_rg.YourScreenSaver.gschema.xml:80
 msgid "Seconds the screensaver may run before dismissing it locks the session."
-msgstr "Segundos que puede estar activo el salvapantallas antes de que salir de él bloquee la sesión."
+msgstr ""
+"Segundos que puede estar activo el salvapantallas antes de que salir de él "
+"bloquee la sesión."
 
-#: src/main.rs:48
-msgid "The idle daemon is not implemented yet."
-msgstr "El demonio de inactividad aún no está implementado."
+#: data/io.github.juanfer_rg.YourScreenSaver.gschema.xml:86
+msgid "Helper extension enabled once"
+msgstr "Extensión auxiliar activada una vez"
 
-#: src/main.rs:56
-msgid "The screensaver preview is not implemented yet."
-msgstr "La vista previa del salvapantallas aún no está implementada."
+#: data/io.github.juanfer_rg.YourScreenSaver.gschema.xml:87
+msgid ""
+"Set after the preferences enable the helper GNOME Shell extension on their "
+"first run, so they do not enable it again if the user turns it off."
+msgstr ""
+"Se marca cuando las preferencias activan la extensión auxiliar de GNOME "
+"Shell la primera vez, para no volver a activarla si el usuario la desactiva."
 
-#: src/main.rs:63
-msgid "The preferences window is not implemented yet."
-msgstr "La ventana de preferencias aún no está implementada."
-
-#. Translators: date under the screensaver clock, in GLib strftime format
-#. (g_date_time_format), e.g. "Friday, November 20".
+#. Translators: date under the screensaver clock, in GLib strftime
+#. format (g_date_time_format), e.g. "Friday, November 20".
 #: src/saver/clock.rs:98
 msgid "%A, %B %-d"
 msgstr "%A, %-d de %B"
+
+#: src/prefs/logic.rs:77
+msgid "Classic"
+msgstr "Clásico"
+
+#: src/prefs/logic.rs:78
+msgid "Photos crossfade slowly one after another, sometimes as a collage"
+msgstr "Las fotos se funden lentamente una tras otra, a veces en collage"
+
+#: src/prefs/logic.rs:81
+msgid "Ken Burns"
+msgstr "Ken Burns"
+
+#: src/prefs/logic.rs:82
+msgid "Full-screen photos with a slow zoom and pan"
+msgstr "Fotos a pantalla completa con un acercamiento y desplazamiento lentos"
+
+#: src/prefs/logic.rs:85
+msgid "Photos (Windows 11)"
+msgstr "Fotos (Windows 11)"
+
+#: src/prefs/logic.rs:86
+msgid "Moving photos and collages with fades, wipes and pushes"
+msgstr "Fotos y collages en movimiento con fundidos, barridos y empujes"
+
+#: src/prefs/logic.rs:89
+msgid "Floating"
+msgstr "Flotante"
+
+#: src/prefs/logic.rs:90
+msgid ""
+"Photos drift across the screen at different depths, changing direction now "
+"and then"
+msgstr ""
+"Las fotos flotan por la pantalla a distintas profundidades y cambian de "
+"dirección de vez en cuando"
+
+#: src/prefs/logic.rs:93
+msgid "Tunnel"
+msgstr "Túnel"
+
+#: src/prefs/logic.rs:94
+msgid "Photos fly towards you through a winding tunnel of stars"
+msgstr "Las fotos vuelan hacia ti por un túnel de estrellas sinuoso"
+
+#: src/prefs/logic.rs:97
+msgid "Cube"
+msgstr "Cubo 3D"
+
+#: src/prefs/logic.rs:98
+msgid "A 3D cube turns in every direction to show new photos"
+msgstr "Un cubo 3D gira en todas direcciones para mostrar fotos nuevas"
+
+#: src/prefs/logic.rs:101
+msgid "Board"
+msgstr "Tablero"
+
+#: src/prefs/logic.rs:102
+msgid "Columns of photos scrolling up, some growing across several columns"
+msgstr "Columnas de fotos que suben, algunas creciendo sobre varias columnas"
+
+#: src/prefs/logic.rs:105
+msgid "Photo Wall"
+msgstr "Muro de fotos"
+
+#: src/prefs/logic.rs:106
+msgid "An endless wall of small tilted photos drifting by"
+msgstr "Un muro infinito de fotos pequeñas e inclinadas que pasa lentamente"
+
+#: src/prefs/logic.rs:109
+msgid "Shifting Tiles"
+msgstr "Mosaico"
+
+#: src/prefs/logic.rs:110
+msgid ""
+"A mosaic of photos that change one by one, rearranged now and then by a wave"
+msgstr ""
+"Un mosaico de fotos que cambian una a una y que de vez en cuando una ola "
+"reordena"
+
+#: src/prefs/logic.rs:113
+msgid "Vintage Prints"
+msgstr "Fotos antiguas"
+
+#: src/prefs/logic.rs:114
+msgid "Instant-camera prints pile up on a table"
+msgstr "Fotos instantáneas que se amontonan sobre una mesa"
+
+#: src/prefs/logic.rs:117
+msgid "Sliding Panels"
+msgstr "Paneles deslizantes"
+
+#: src/prefs/logic.rs:118
+msgid "Two or three panels whose photos slide in and out"
+msgstr "Dos o tres paneles cuyas fotos entran y salen deslizándose"
+
+#: src/prefs/mod.rs:39 data/io.github.juanfer_rg.YourScreenSaver.desktop:3
+msgid "YourScreenSaver"
+msgstr "YourScreenSaver"
+
+#: src/prefs/source_page.rs:20
+msgid "Source"
+msgstr "Fuente"
+
+#: src/prefs/source_page.rs:27
+msgid "Show photos from"
+msgstr "Mostrar fotos de"
+
+#: src/prefs/source_page.rs:29
+msgid "A folder"
+msgstr "Una carpeta"
+
+#: src/prefs/source_page.rs:61 src/prefs/source_page.rs:68
+msgid "Folder"
+msgstr "Carpeta"
+
+#: src/prefs/source_page.rs:63
+msgid "Every photo in the folder is shown; there is no limit."
+msgstr "Se muestran todas las fotos de la carpeta; no hay límite."
+
+#: src/prefs/source_page.rs:72
+msgid "Choose…"
+msgstr "Elegir…"
+
+#: src/prefs/source_page.rs:89
+msgid "Photos found"
+msgstr "Fotos encontradas"
+
+#: src/prefs/source_page.rs:106
+msgid "Choose a photo folder"
+msgstr "Elige una carpeta de fotos"
+
+#: src/prefs/source_page.rs:218
+msgid "{} photo"
+msgid_plural "{} photos"
+msgstr[0] "{} foto"
+msgstr[1] "{} fotos"
+
+#: src/prefs/source_page.rs:220
+msgid "Searching… {}"
+msgstr "Buscando… {}"
+
+#: src/prefs/source_page.rs:248 src/prefs/source_page.rs:376
+msgid "Photos"
+msgstr "Fotos"
+
+#: src/prefs/source_page.rs:253 src/prefs/source_page.rs:388
+msgid "Add photos"
+msgstr "Añadir fotos"
+
+#: src/prefs/source_page.rs:258
+msgid "Remove all"
+msgstr "Quitar todas"
+
+#: src/prefs/source_page.rs:271
+msgid "No photos yet"
+msgstr "Aún no hay fotos"
+
+#: src/prefs/source_page.rs:272
+msgid "Use the + button to add up to 100 photos."
+msgstr "Usa el botón + para añadir hasta 100 fotos."
+
+#: src/prefs/source_page.rs:348
+msgid "Not found"
+msgstr "No encontrada"
+
+#: src/prefs/source_page.rs:354
+msgid "Remove"
+msgstr "Quitar"
+
+#: src/prefs/source_page.rs:416
+msgid "The limit is 100 photos: {} photo was not added."
+msgid_plural "The limit is 100 photos: {} photos were not added."
+msgstr[0] "El límite es de 100 fotos: no se añadió {} foto."
+msgstr[1] "El límite es de 100 fotos: no se añadieron {} fotos."
+
+#: src/prefs/source_page.rs:423
+msgid "Those photos are already in the list."
+msgstr "Esas fotos ya están en la lista."
+
+#: src/prefs/style_page.rs:24
+msgid "Preview"
+msgstr "Vista previa"
+
+#: src/prefs/style_page.rs:26
+msgid "Show the screensaver now; move the mouse or press a key to stop it"
+msgstr ""
+"Mostrar el salvapantallas ahora; mueve el ratón o pulsa una tecla para "
+"detenerlo"
+
+#: src/prefs/style_page.rs:92
+msgid "Slow"
+msgstr "Lenta"
+
+#: src/prefs/style_page.rs:93
+msgid "Medium"
+msgstr "Media"
+
+#: src/prefs/style_page.rs:94
+msgid "Fast"
+msgstr "Rápida"
+
+#: src/prefs/style_page.rs:109
+msgid "The preview could not be started."
+msgstr "No se pudo iniciar la vista previa."
+
+#: src/prefs/general_page.rs:20
+msgid "General"
+msgstr "General"
+
+#: src/prefs/general_page.rs:26
+msgid "Start"
+msgstr "Inicio"
+
+#: src/prefs/general_page.rs:29
+msgid "Start after (minutes)"
+msgstr "Iniciar tras (minutos)"
+
+#: src/prefs/general_page.rs:31
+msgid "Minutes without using the computer; 0 means never"
+msgstr "Minutos sin usar el equipo; 0 significa nunca"
+
+#: src/prefs/general_page.rs:37
+msgid "Never"
+msgstr "Nunca"
+
+#: src/prefs/general_page.rs:53
+msgid "Clock"
+msgstr "Reloj"
+
+#: src/prefs/general_page.rs:63
+msgid "24-hour format"
+msgstr "Formato de 24 horas"
+
+#: src/prefs/general_page.rs:79
+msgid "Security"
+msgstr "Seguridad"
+
+#: src/prefs/general_page.rs:84
+msgid "Lock the session when the screensaver is dismissed"
+msgstr "Bloquear la sesión al salir del salvapantallas"
+
+#: src/prefs/general_page.rs:92
+msgid "Grace period (seconds)"
+msgstr "Periodo de gracia (segundos)"
+
+#: src/prefs/general_page.rs:93
+msgid "Dismissing it sooner than this does not lock"
+msgstr "Si se sale antes de este tiempo no se bloquea"
+
+#: src/prefs/general_page.rs:115
+msgid "The screen turns off first"
+msgstr "La pantalla se apaga antes"
+
+#: src/prefs/general_page.rs:121
+msgid "Power Settings"
+msgstr "Ajustes de energía"
+
+#: src/prefs/general_page.rs:147
+msgid ""
+"GNOME turns the screen off after {gnome} min, before the screensaver starts "
+"after {saver} min. Raise “Screen Blank” in Power settings."
+msgstr ""
+"GNOME apaga la pantalla a los {gnome} min, antes de que el salvapantallas se "
+"inicie a los {saver} min. Aumenta «Pantalla en negro» en los ajustes de "
+"Energía."
+
+#: src/prefs/general_page.rs:172
+msgid "GNOME Shell"
+msgstr "GNOME Shell"
+
+#: src/prefs/general_page.rs:176
+msgid "Helper extension"
+msgstr "Extensión auxiliar"
+
+#: src/prefs/general_page.rs:181
+msgid "Enable"
+msgstr "Activar"
+
+#: src/prefs/general_page.rs:204
+msgid "Active: the screensaver shows above every window."
+msgstr "Activa: el salvapantallas se muestra por encima de todas las ventanas."
+
+#: src/prefs/general_page.rs:209
+msgid ""
+"Log out and back in so GNOME loads it; until then the screensaver may open "
+"behind other windows."
+msgstr ""
+"Cierra sesión y vuelve a entrar para que GNOME la cargue; hasta entonces el "
+"salvapantallas puede abrirse detrás de otras ventanas."
+
+#: src/prefs/general_page.rs:214
+msgid ""
+"GNOME extensions are switched off; the screensaver may open behind other "
+"windows."
+msgstr ""
+"Las extensiones de GNOME están desactivadas; el salvapantallas puede abrirse "
+"detrás de otras ventanas."
+
+#: src/prefs/general_page.rs:219
+msgid "It failed to start; the screensaver may open behind other windows."
+msgstr ""
+"No se pudo iniciar; el salvapantallas puede abrirse detrás de otras ventanas."
+
+#: src/prefs/general_page.rs:224
+msgid "Not enabled; the screensaver may open behind other windows."
+msgstr ""
+"No está activada; el salvapantallas puede abrirse detrás de otras ventanas."
+
+#: src/prefs/general_page.rs:292
+msgid "The extension could not be enabled."
+msgstr "No se pudo activar la extensión."
+
+#: data/io.github.juanfer_rg.YourScreenSaver.desktop:4
+msgid "Screensaver"
+msgstr "Salvapantallas"
+
+#: data/io.github.juanfer_rg.YourScreenSaver.desktop:5
+msgid "Photo screensaver for GNOME"
+msgstr "Salvapantallas de fotos para GNOME"
+
+#: data/io.github.juanfer_rg.YourScreenSaver.desktop:10
+msgid "screensaver;screen saver;photos;slideshow;salvapantallas;fotos;"
+msgstr ""
+"salvapantallas;protector de pantalla;fotos;presentación;screensaver;photos;"
