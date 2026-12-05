@@ -1,4 +1,4 @@
-//! Preferences window (`yourscreensaver prefs`): Source, Style and General
+//! Preferences window (`your-screen-saver prefs`): Source, Style and General
 //! pages, every control bound live to GSettings.
 
 mod general_page;
@@ -36,7 +36,7 @@ fn build_window(app: &adw::Application, settings: &Settings) -> adw::Preferences
     gtk::Window::set_default_icon_name(APP_ID);
     let window = adw::PreferencesWindow::builder()
         .application(app)
-        .title(gettext("YourScreenSaver"))
+        .title(gettext("Your Screen Saver"))
         .icon_name(APP_ID)
         .default_width(640)
         .default_height(720)

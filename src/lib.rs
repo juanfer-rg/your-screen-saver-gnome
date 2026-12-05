@@ -1,7 +1,7 @@
 //! YourScreenSaver: a macOS-style photo screensaver for GNOME.
 //!
 //! The library holds everything that can be tested without a display; the
-//! `yourscreensaver` binary (`src/main.rs`) wires it to the CLI.
+//! `your-screen-saver` binary (`src/main.rs`) wires it to the CLI.
 
 pub mod daemon;
 pub mod i18n;

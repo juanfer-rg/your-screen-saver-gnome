@@ -13,7 +13,7 @@ name = "yourscreensaver"
 path = "src/lib.rs"
 
 [[bin]]
-name = "yourscreensaver"
+name = "your-screen-saver"
 path = "src/main.rs"
 
 [dependencies]
@@ -69,7 +69,7 @@ service) and a small GNOME Shell helper extension that keeps the screensaver on 
 depends = "libgtk-4-1 (>= 4.14), libadwaita-1-0 (>= 1.5), libglib2.0-0t64 | libglib2.0-0, libc6, gnome-shell (>= 46)"
 maintainer-scripts = "packaging/deb/"
 assets = [
-    ["target/release/yourscreensaver", "usr/bin/", "755"],
+    ["target/release/your-screen-saver", "usr/bin/", "755"],
     ["data/io.github.juanfer_rg.YourScreenSaver.gschema.xml", "usr/share/glib-2.0/schemas/", "644"],
     ["target/desktop/io.github.juanfer_rg.YourScreenSaver.desktop", "usr/share/applications/", "644"],
     ["target/desktop/io.github.juanfer_rg.YourScreenSaver.Daemon.desktop", "etc/xdg/autostart/", "644"],
@@ -94,7 +94,7 @@ post_uninstall_script = "packaging/rpm/postun.sh"
 # Explicit requires only: automatic ones would list the build host's sonames.
 auto-req = "no"
 assets = [
-    { source = "target/release/yourscreensaver", dest = "/usr/bin/yourscreensaver", mode = "755" },
+    { source = "target/release/your-screen-saver", dest = "/usr/bin/your-screen-saver", mode = "755" },
     { source = "data/io.github.juanfer_rg.YourScreenSaver.gschema.xml", dest = "/usr/share/glib-2.0/schemas/io.github.juanfer_rg.YourScreenSaver.gschema.xml", mode = "644" },
     { source = "target/desktop/io.github.juanfer_rg.YourScreenSaver.desktop", dest = "/usr/share/applications/io.github.juanfer_rg.YourScreenSaver.desktop", mode = "644" },
     { source = "target/desktop/io.github.juanfer_rg.YourScreenSaver.Daemon.desktop", dest = "/etc/xdg/autostart/io.github.juanfer_rg.YourScreenSaver.Daemon.desktop", mode = "644", config = true },

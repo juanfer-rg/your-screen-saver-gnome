@@ -28,7 +28,7 @@ Repository: `origin` = `github.com/juanfer-rg/your-screen-saver-gnome`; `main` w
 Next: merge `stage6-packaging`, tag a release and attach the container-built packages. Open items: confirm Photo Wall memory; Preview launched from prefs showed only on eDP-1, not HDMI-1; try the multi-select "Add photos" dialog by hand; check that prefs lists the new styles and not Reflections.
 
 ## Architecture: Rust app plus a minimal helper extension
-- **Everything in Rust** (one `yourscreensaver` binary): idle daemon, photo loading and decoding, rendering and animation, preferences.
+- **Everything in Rust** (one `your-screen-saver` binary): idle daemon, photo loading and decoding, rendering and animation, preferences.
 - **JS helper extension (~100 lines)** `yourscreensaver-helper@juanfer-rg.github.io`: it only finds the screensaver window (by app_id) and puts it **on top of everything with focus** (`make_above()` + `Main.activateWindow`). Reason: on Wayland, Mutter blocks focus stealing, so a window opened by a daemon without user interaction ends up **below the active window**. The API surface is minimal, so the risk across GNOME 46–50 is low.
 - Without the extension the app runs in "best effort" mode, and the preferences warn that the helper is not active.
 
@@ -84,7 +84,7 @@ Stage 1 ──┬─> Stage 2 ──┬─> Stage 3 ──┐
 **Done when:** `cargo build`, `cargo test`, `cargo clippy -D warnings` and `glib-compile-schemas --strict data/` pass; the tests cover recursive or not, filters, the 100 cap in files mode and no cap in folder mode.
 
 ### Stage 2: Screensaver engine + base styles
-`src/loader.rs` (rayon + resize + EXIF + cache), `src/saver/{window,canvas,clock}.rs`, `src/styles/mod.rs` (`Style` trait + registry), the **Classic, Ken Burns and Photos (Windows 11)** styles, clock, exit on input, multi-monitor, `yourscreensaver preview [--style X]`.
+`src/loader.rs` (rayon + resize + EXIF + cache), `src/saver/{window,canvas,clock}.rs`, `src/styles/mod.rs` (`Style` trait + registry), the **Classic, Ken Burns and Photos (Windows 11)** styles, clock, exit on input, multi-monitor, `your-screen-saver preview [--style X]`.
 **Done when:** `cargo run -- preview` shows the configured photos full screen on every monitor, smoothly, with the clock, and exits on key/mouse input; with 0 photos it shows black + clock.
 
 ### Stage 3: Advanced styles (after 2)
@@ -108,7 +108,7 @@ Stage 1 ──┬─> Stage 2 ──┬─> Stage 3 ──┐
 2. Windows: one per monitor, `inhibit_system_shortcuts`, the extension raises and focuses them. Scanning the source starts and the style begins with the first photo (no photos: black + clock).
 3. Any input → fade out and close. If `require-password` is set and the grace period has passed → `org.gnome.ScreenSaver.Lock`.
 4. If GNOME locks or blanks the screen (`ActiveChanged=true`), the windows close and the textures are freed.
-5. Preview: `yourscreensaver preview` (button in the preferences) uses the selected style.
+5. Preview: `your-screen-saver preview` (button in the preferences) uses the selected style.
 
 ## GSettings
 `source-mode` (folder|files), `folder-path`, `recursive`, `files` (as, ≤100), `style`, `shuffle`, `speed` (slow|medium|fast), `idle-minutes` (1–60, 0 = never), `show-clock`, `clock-24h`, `require-password`, `password-grace-seconds`.
@@ -149,7 +149,7 @@ Stable Rust through rustup (Ubuntu 24.04's rustc is old), `libgtk-4-dev`, `libad
 - Lock: on `ExitReason::Dismissed`, if `require-password` and the screensaver ran ≥ `password-grace-seconds` → `org.gnome.ScreenSaver.Lock`. `ActiveChanged(true)` → `SaverHandle::stop()` (no second lock).
 - Autostart fallback `data/io.github.juanfer_rg.YourScreenSaver.Daemon.desktop`: `X-GNOME-Autostart-Phase=Applications` makes systemd-xdg-autostart-generator skip it and `X-GNOME-HiddenUnderSystemd=true` hides it from gnome-session under systemd, so it only runs in non-systemd GNOME sessions; the D-Bus name prevents duplicates anyway.
 - Helper extension: tracks windows whose gtk app id / wm_class is `APP_ID` and only acts while they are **full screen** (the preferences window shares the app id). Uses `display::window-created`, `ShellWM::map` (the app id is often unknown at creation on Wayland), `notify::focus-window/fullscreen/minimized/above`; raises in an idle callback. Shell APIs used are the window-menu ones (`make_above`, `stick`, `is_above`…), present in 46–50.
-- `src/shell_ext.rs` (for Stage 4): `ShellExtensions::session()/new(&conn)`, `helper_status()`, `enable_helper()`, `enable_user_extensions()`, `helper_changes()` (stream), `shell_version()`; `HelperStatus { state: Option<ExtensionState>, enabled, error, user_extensions_enabled }` with `is_active()`, `needs_relogin()`, `can_enable()`, `describe()`. CLI: `yourscreensaver helper [--enable]`.
+- `src/shell_ext.rs` (for Stage 4): `ShellExtensions::session()/new(&conn)`, `helper_status()`, `enable_helper()`, `enable_user_extensions()`, `helper_changes()` (stream), `shell_version()`; `HelperStatus { state: Option<ExtensionState>, enabled, error, user_extensions_enabled }` with `is_active()`, `needs_relogin()`, `can_enable()`, `describe()`. CLI: `your-screen-saver helper [--enable]`.
 - `make install-dev` symlinks `helper-extension/` from the checkout it runs in: run it again from `main` after merging.
 - GNOME Shell logs `Buggy client (io.github.juanfer_rg.YourScreenSaver) committed initial non-empty content without acknowledging configuration` when the windows open (Stage 2 window code; Mutter works around it, nothing visible).
 
@@ -167,4 +167,5 @@ Stable Rust through rustup (Ubuntu 24.04's rustc is old), `libgtk-4-dev`, `libad
 - `make deb-container` / `make rpm-container` build inside ubuntu:24.04 / fedora:$(FEDORA) with their own `target/<distro>/` toolchain and build dirs. A host build on 26.04 needs glibc 2.43, so release packages must come from the containers.
 - `.desktop` files are translated at build time with `msgfmt --desktop` into `target/desktop/`; the autostart fallback goes to `/etc/xdg/autostart/` (conffile).
 - `make pot` now has a `-L Desktop` pass; `make po` drops obsolete entries. The Rust `\` line continuation in a gettext string made xgettext (C parser) keep the indentation in the msgid, so that string is now on one line.
+- The command is `your-screen-saver` and the app grid shows “Your Screen Saver”; the crate, package, service, gettext domain and app id keep the `yourscreensaver` / `YourScreenSaver` spelling.
 - Uninstalling does not stop a daemon that is already running; it exits at logout (documented in the README).

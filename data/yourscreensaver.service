@@ -10,7 +10,7 @@ After=graphical-session.target
 
 [Service]
 Type=simple
-ExecStart=/usr/bin/yourscreensaver daemon
+ExecStart=/usr/bin/your-screen-saver daemon
 Restart=on-failure
 RestartSec=5
 # Outside GNOME the daemon exits with 2 (no Mutter IdleMonitor): no restarts.

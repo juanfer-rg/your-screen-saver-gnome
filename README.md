@@ -1,8 +1,8 @@
-# YourScreenSaver
+# Your Screen Saver
 
 A macOS-style photo screensaver for GNOME.
 
-GNOME blanks and locks the screen, but it has no screensaver. YourScreenSaver fills that
+GNOME blanks and locks the screen, but it has no screensaver. Your Screen Saver fills that
 gap: after a few minutes of inactivity it turns your screens into a slideshow of your own
 photos, with the styles and options you know from macOS.
 
@@ -51,7 +51,7 @@ user service for every user (`systemctl --global enable`).
 
 **Then log out and back in once.** GNOME Shell on Wayland only discovers new extensions at
 login, and the service starts with your next graphical session. After that, open
-**YourScreenSaver** from the app grid to pick your photos and a style.
+**Your Screen Saver** from the app grid to pick your photos and a style.
 
 ### Why a GNOME Shell extension is included
 
@@ -61,10 +61,10 @@ The package therefore ships a tiny helper extension
 `/usr/share/gnome-shell/extensions/`) whose only job is to raise the screensaver window
 above everything else.
 
-You do not need the Extensions app: the first time you open YourScreenSaver after logging
+You do not need the Extensions app: the first time you open Your Screen Saver after logging
 back in, it enables the helper for you through GNOME Shell's D-Bus interface. If you turn it
 off later, the **General** page of the preferences shows a warning with an **Enable** button.
-You can also check it from a terminal with `yourscreensaver helper` (add `--enable` to turn
+You can also check it from a terminal with `your-screen-saver helper` (add `--enable` to turn
 it on). Without the helper the screensaver still works, but it may open behind the active
 window.
 
@@ -78,10 +78,10 @@ helper extension declares GNOME Shell 46–50, but please report any problem you
 ## Usage
 
 ```text
-yourscreensaver            Open the preferences window
-yourscreensaver preview    Show the screensaver now (--style <id> to try another style)
-yourscreensaver daemon     Watch for inactivity (started automatically at login)
-yourscreensaver helper     Show whether the helper extension is active (--enable to turn it on)
+your-screen-saver            Open the preferences window
+your-screen-saver preview    Show the screensaver now (--style <id> to try another style)
+your-screen-saver daemon     Watch for inactivity (started automatically at login)
+your-screen-saver helper     Show whether the helper extension is active (--enable to turn it on)
 ```
 
 The screensaver closes as soon as you press a key, click, scroll or move the mouse.
@@ -174,7 +174,7 @@ The containers keep their toolchain and build files in `target/ubuntu-24.04/` an
 
 ## License
 
-YourScreenSaver is free software, released under the GNU General Public License, version 3
+Your Screen Saver is free software, released under the GNU General Public License, version 3
 or (at your option) any later version. See [LICENSE](LICENSE).
 
 ## Translations

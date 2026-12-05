@@ -1,4 +1,4 @@
-//! The idle daemon (`yourscreensaver daemon`, run by the systemd user
+//! The idle daemon (`your-screen-saver daemon`, run by the systemd user
 //! service): waits for inactivity and opens the screensaver.
 //!
 //! Everything is event driven on the GTK main loop, there is no polling:
