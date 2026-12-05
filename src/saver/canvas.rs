@@ -11,6 +11,7 @@ use gtk::subclass::prelude::*;
 use gtk::{gdk, glib, graphene, gsk};
 
 use super::clock::Clock;
+use super::geometry::Rect;
 use super::scene::{Content, Scene, SceneItem};
 
 /// Frames a freshly delivered texture is drawn (invisibly) before the style
@@ -196,12 +197,50 @@ pub fn effective_filter(
     }
 }
 
+/// `item` with its transform applied to its geometry, when the transform is
+/// only a scale (positive) and a translation; `None` otherwise.
+///
+/// GSK draws a clipped or rounded item under a transform node through an
+/// offscreen image, every frame. Without the node it draws it directly:
+/// in Photo Wall that halved the rendering cost.
+fn bake_affine(item: &SceneItem) -> Option<SceneItem> {
+    let transform = item.transform.as_ref()?;
+    if transform.category() < gsk::TransformCategory::_2dAffine {
+        return None;
+    }
+    let (sx, sy, dx, dy) = transform.to_affine();
+    if !(sx > 0.0 && sy > 0.0) {
+        return None;
+    }
+    let map = |r: Rect| Rect::new(r.x * sx + dx, r.y * sy + dy, r.width * sx, r.height * sy);
+    let point = |(x, y): (f32, f32)| (x * sx + dx, y * sy + dy);
+    let uniform = (sx * sy).sqrt();
+    let mut baked = item.clone();
+    baked.transform = None;
+    baked.rect = map(item.rect);
+    baked.clip = item.clip.map(map);
+    baked.corner_radius = item.corner_radius * sx.min(sy);
+    if let Some(shadow) = &mut baked.shadow {
+        shadow.dx *= sx;
+        shadow.dy *= sy;
+        shadow.blur *= uniform;
+        shadow.spread *= uniform;
+    }
+    if let Some(mask) = &mut baked.mask {
+        mask.start = point(mask.start);
+        mask.end = point(mask.end);
+    }
+    Some(baked)
+}
+
 /// Draws one item; `scale` is device pixels per item unit before the item's
 /// own transform (0 = unknown).
 fn draw_item(snapshot: &gtk::Snapshot, item: &SceneItem, scale: f32) {
     if item.opacity <= 0.0 || item.rect.width <= 0.0 || item.rect.height <= 0.0 {
         return;
     }
+    let baked = bake_affine(item);
+    let item = baked.as_ref().unwrap_or(item);
     let rect = item.rect.to_graphene();
     snapshot.save();
     if let Some(transform) = &item.transform {
@@ -274,6 +313,39 @@ fn draw_item(snapshot: &gtk::Snapshot, item: &SceneItem, scale: f32) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn scale_and_translation_are_baked_into_the_item() {
+        use super::super::scene::{FadeMask, Shadow};
+        let t = gsk::Transform::new()
+            .translate(&graphene::Point::new(10.0, 20.0))
+            .scale(2.0, 2.0);
+        let item = SceneItem::color(gdk::RGBA::BLACK, Rect::new(1.0, 2.0, 3.0, 4.0))
+            .transform(t)
+            .clip(Rect::new(0.0, 0.0, 2.0, 2.0))
+            .corner_radius(1.5)
+            .shadow(Shadow::soft(4.0, 1.0, 0.5))
+            .mask(FadeMask::vertical(0.0, 4.0, 1.0, 0.0));
+        let baked = bake_affine(&item).unwrap();
+        assert!(baked.transform.is_none());
+        assert_eq!(baked.rect, Rect::new(12.0, 24.0, 6.0, 8.0));
+        assert_eq!(baked.clip, Some(Rect::new(10.0, 20.0, 4.0, 4.0)));
+        assert_eq!(baked.corner_radius, 3.0);
+        let shadow = baked.shadow.unwrap();
+        assert_eq!((shadow.dy, shadow.blur), (2.0, 8.0));
+        assert_eq!(baked.mask.unwrap().end, (10.0, 28.0));
+        // Rotations and flips keep their transform node.
+        let rotated = item.clone().transform(gsk::Transform::new().rotate(10.0));
+        assert!(bake_affine(&rotated).is_none());
+        let flipped = item
+            .clone()
+            .transform(gsk::Transform::new().scale(-1.0, 1.0));
+        assert!(bake_affine(&flipped).is_none());
+        // An identity transform just goes away.
+        let same = bake_affine(&item.clone().transform(gsk::Transform::new())).unwrap();
+        assert_eq!(same.rect, item.rect);
+        assert!(same.transform.is_none());
+    }
 
     #[test]
     fn trilinear_only_when_minified_below_half() {

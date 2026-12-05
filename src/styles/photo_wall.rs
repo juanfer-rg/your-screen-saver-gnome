@@ -1,12 +1,12 @@
-//! Photo Wall: an endless wall of small photos, slightly tilted, drifting
+//! Photo Wall: an endless wall of small photos, straight, drifting
 //! across the screen. Cells that leave the screen are forgotten (their
 //! textures freed) and new ones get fresh photos before they come in.
 //!
 //! The wall lives in its own plane ("world" coordinates, logical pixels):
 //! cell (`col`, `row`) sits at `col · pitch_x + row · stagger`, `row ·
 //! pitch_y`. The world point `origin` is drawn at the centre of the screen,
-//! rotated by about [`ANGLE`]; `origin` moves along a heading that turns
-//! now and then. The tilt and the zoom breathe slowly.
+//! rotated by [`ANGLE`] (none, see there); `origin` moves along a heading
+//! that turns now and then. The zoom breathes slowly.
 //!
 //! Every so often one of two things happens, in turn:
 //! - The camera stops on one photo: it zooms in until the photo fills most
@@ -40,9 +40,11 @@ const CELL_ASPECT: f32 = 4.0 / 3.0;
 /// Each row is shifted by this fraction of a cell (brick pattern).
 const STAGGER: f32 = 0.38;
 /// Tilt of the wall, degrees, and how much it swings around it (degrees,
-/// over a period in seconds).
-const ANGLE: f32 = -8.0;
-const BREATH_ANGLE: f32 = 3.0;
+/// over a period in seconds). None: GSK draws a rotated wall through an
+/// offscreen image every frame, which cost about 60 % of the rendering
+/// (GPU 34 → 14 %, render thread 50 → 19 % on an AMD Renoir without it).
+const ANGLE: f32 = 0.0;
+const BREATH_ANGLE: f32 = 0.0;
 const BREATH_ANGLE_PERIOD: f64 = 47.0;
 /// The wall zooms in and out by this fraction over a period in seconds.
 const BREATH_ZOOM: f32 = 0.05;
@@ -209,9 +211,15 @@ struct View {
 
 impl View {
     fn transform(&self, center: (f32, f32)) -> gsk::Transform {
-        gsk::Transform::new()
-            .translate(&graphene::Point::new(center.0, center.1))
-            .rotate(self.angle)
+        let transform = gsk::Transform::new().translate(&graphene::Point::new(center.0, center.1));
+        // No rotation at all when straight, so the transform stays a plain
+        // scale + translation (GSK's fast path).
+        let transform = if self.angle == 0.0 {
+            transform
+        } else {
+            transform.rotate(self.angle)
+        };
+        transform
             .scale(self.scale, self.scale)
             .translate(&graphene::Point::new(-self.target.0, -self.target.1))
     }
@@ -836,11 +844,27 @@ impl PhotoWall {
         let scale = f64::from(view.scale);
         let visible = (half.0 / scale, half.1 / scale);
         let target = (f64::from(view.target.0), f64::from(view.target.1));
-        // One rotation for the whole wall: GSK renders every rotated node
-        // through its own offscreen, so rotating each cell cost one
-        // offscreen pass per visible photo.
+        // A straight wall is drawn in screen coordinates (zoom and drift
+        // applied to each rect): any transform node, even a plain scale,
+        // made GSK draw the clipped photos through offscreen images, about
+        // half the rendering cost. A tilted wall needs the transform.
         let layer = scene.push_layer(1.0, None);
-        layer.set_transform(transform);
+        let straight = view.angle == 0.0;
+        let to_screen = |r: Rect| {
+            if straight {
+                Rect::new(
+                    center.0 + (r.x - view.target.0) * view.scale,
+                    center.1 + (r.y - view.target.1) * view.scale,
+                    r.width * view.scale,
+                    r.height * view.scale,
+                )
+            } else {
+                r
+            }
+        };
+        if !straight {
+            layer.set_transform(transform);
+        }
         let (cw, ch) = (f64::from(self.grid.cell_w), f64::from(self.grid.cell_h));
         for (key, cell) in &self.cells {
             // Relative to the origin, so f32 stays precise after hours.
@@ -871,13 +895,13 @@ impl PhotoWall {
                 .as_ref()
                 .map_or(0.0, |_| fade_in(now, cell.shown, FADE_IN));
             if opacity < 1.0 {
-                layer.push(SceneItem::color(PLACEHOLDER, rect).opacity(wave));
+                layer.push(SceneItem::color(PLACEHOLDER, to_screen(rect)).opacity(wave));
             }
             if let Some(photo) = &cell.photo {
                 let fitted = fit_rect(photo.width(), photo.height(), rect, Fit::Cover);
                 layer.push(
-                    SceneItem::texture(&photo.texture, fitted)
-                        .clip(rect)
+                    SceneItem::texture(&photo.texture, to_screen(fitted))
+                        .clip(to_screen(rect))
                         .opacity(opacity * wave)
                         .filter(gsk::ScalingFilter::Trilinear),
                 );
@@ -1089,7 +1113,7 @@ mod tests {
         let vp = Viewport::default();
         let flat = world_half_extent(&vp, 0.0, (0.0, 0.0));
         assert_eq!(flat, (960.0, 540.0));
-        let tilted = world_half_extent(&vp, ANGLE, (0.0, 0.0));
+        let tilted = world_half_extent(&vp, -8.0, (0.0, 0.0));
         assert!(tilted.0 > flat.0 * 0.99 && tilted.1 > flat.1 * 1.1);
     }
 

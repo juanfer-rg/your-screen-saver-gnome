@@ -16,12 +16,19 @@
   translations.
 
 ### Changed
-- Rendering is lighter: Tunnel's glow is a pre-made texture instead of a
-  huge blurred shadow re-blurred every frame (GPU ≈ 38 → 35 %); textures use
-  mipmaps (trilinear filtering) only when drawn at less than half their
-  size; Photo Wall rotates the wall once instead of every photo; large
-  photos are shrunk with super-sampling before the Lanczos pass (decoding
-  CPU in Photo Wall ≈ 68 → 51 %).
+- Every style paints a pure black background, so OLED screens stay off
+  around the photos.
+- Tunnel shows only the photos (no glow, stars or flashes).
+- Vintage Prints spread over the whole table instead of piling up in the
+  middle.
+- Photo Wall is straight (no tilt) and drawn without transform nodes.
+- Lighter rendering: items that are only scaled and moved are drawn
+  without a GSK transform node (GSK drew those through offscreen images
+  every frame); trilinear filtering only when a photo is drawn at less
+  than half its size; large reductions are super-sampled before Lanczos.
+  On an AMD Renoir, GPU busy / render thread: Photo Wall 36/51 → 18/21 %,
+  Tunnel 38/43 → 25/30 %, Floating 45/41 → 38/38 %, Vintage Prints
+  26/38 → 20/36 %; Photo Wall decoding 68 → 49 %.
 
 ### Added
 - `make perf-check`: GPU %, rendering and decoding CPU % and fps per style;
