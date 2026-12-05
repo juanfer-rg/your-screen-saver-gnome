@@ -8,9 +8,7 @@ use gtk::gdk;
 use rand::RngExt;
 
 use super::common::PhotoQueue;
-use super::{
-    Easing, Fit, Photo, PhotoSpec, Scene, SceneItem, Shadow, Style, StyleContext, Viewport,
-};
+use super::{Easing, Fit, Photo, PhotoSpec, Scene, SceneItem, Style, StyleContext, Viewport};
 use crate::saver::easing::progress;
 use crate::saver::geometry::{fit_rect, inset_tile, panel_gap, Rect};
 
@@ -285,10 +283,7 @@ impl SlidingPanels {
                         tile.height,
                     );
                     if away > 0.0 {
-                        layer.push(
-                            SceneItem::color(BACKGROUND, moved)
-                                .shadow(Shadow::soft(40.0, 0.0, 0.7)),
-                        );
+                        layer.push(SceneItem::color(BACKGROUND, moved));
                     }
                     layer.push(Self::photo_item(&panel.photo, tile, offset, moved));
                 }

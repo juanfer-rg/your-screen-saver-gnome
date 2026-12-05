@@ -271,8 +271,8 @@ impl Span {
         }
     }
 
-    /// How far into the resize (`0..=1`, `0` before and after), to lift
-    /// its shadow.
+    /// How far into the resize (`0..=1`, `0` before and after); growing
+    /// photos are drawn on top.
     fn moving(&self, now: f64, duration: f64) -> f32 {
         if self.since.is_none() {
             return 0.0;

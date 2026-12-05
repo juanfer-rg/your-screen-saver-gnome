@@ -1,6 +1,5 @@
-//! Vintage Prints: instant-camera prints with a white frame (wider at the
-//! bottom) drop one by one onto a pile on a dark table, each at a random
-//! angle. When the pile grows past [`PILE`] prints, the oldest one fades
+//! Vintage Prints: photos (no frame, no shadow) drop one by one onto a
+//! pile spread over a black table, each at a random angle. When the pile grows past [`PILE`] prints, the oldest one fades
 //! away and its texture is freed.
 
 use std::collections::VecDeque;
@@ -9,10 +8,11 @@ use anyhow::Result;
 use gtk::gdk;
 use rand::RngExt;
 
-use super::common::{jitter, spread_point, FramedPhoto, PhotoQueue};
-use super::{Easing, Fit, Photo, PhotoSpec, Scene, Shadow, Style, StyleContext, Viewport};
+use super::common::{jitter, size_by_long_side, spread_point, PhotoQueue};
+use super::{Easing, Fit, Photo, PhotoSpec, Scene, SceneItem, Style, StyleContext, Viewport};
 use crate::saver::easing::{lerp, progress};
 use crate::saver::geometry::Rect;
+use crate::saver::scene::transform_around;
 
 pub const ID: &str = "vintage_prints";
 
@@ -26,8 +26,8 @@ const FIRST_PRINTS: usize = 4;
 /// Seconds of a drop and of the oldest print fading away.
 const DROP: f64 = 1.2;
 const LEAVE: f64 = 1.2;
-/// Print width, as a fraction of the screen height.
-const WIDTH: f32 = 0.34;
+/// Longest side of a photo, as a fraction of the screen height.
+const SIZE: f32 = 0.42;
 /// Where print centres may land, as fractions of the screen: the whole
 /// table, prints near the edges hang over it a little.
 const AREA_X: (f32, f32) = (0.1, 0.9);
@@ -35,11 +35,6 @@ const AREA_Y: (f32, f32) = (0.14, 0.86);
 /// Random candidates per drop; the one farthest from the prints already on
 /// the table wins, so the pile spreads over the table instead of the centre.
 const TRIES: usize = 16;
-/// Frame, as fractions of the print width.
-const BORDER: f32 = 0.055;
-const BOTTOM: f32 = 0.2;
-/// The photo window's aspect is the photo's, clamped to this range.
-const WINDOW_ASPECT: (f32, f32) = (0.8, 1.25);
 /// Most rotation of a print on the table, degrees.
 const MAX_ROTATION: f32 = 14.0;
 /// A dropping print starts this much larger (closer to the viewer).
@@ -48,9 +43,6 @@ const QUEUE: usize = 2;
 
 /// Pure black, so OLED screens stay off where there are no photos.
 const BACKGROUND: gdk::RGBA = gdk::RGBA::BLACK;
-const PAPER: gdk::RGBA = gdk::RGBA::new(0.96, 0.95, 0.91, 1.0);
-/// A warm, faded tint over the photos.
-const TINT: gdk::RGBA = gdk::RGBA::new(0.95, 0.78, 0.52, 0.13);
 
 #[derive(Debug)]
 struct Print {
@@ -65,28 +57,6 @@ struct Print {
     start: f64,
     /// When it started to fade away.
     leaving: Option<f64>,
-}
-
-/// Frame and photo window of a print `width` wide (logical pixels) for a
-/// photo with `aspect`, centred on `center`.
-fn print_rects(aspect: f32, width: f32, center: (f32, f32)) -> (Rect, Rect) {
-    let aspect = if aspect.is_finite() && aspect > 0.0 {
-        aspect.clamp(WINDOW_ASPECT.0, WINDOW_ASPECT.1)
-    } else {
-        1.0
-    };
-    let border = width * BORDER;
-    let window_w = width - 2.0 * border;
-    let window_h = window_w / aspect;
-    let height = border + window_h + width * BOTTOM;
-    let frame = Rect::new(
-        center.0 - width / 2.0,
-        center.1 - height / 2.0,
-        width,
-        height,
-    );
-    let window = Rect::new(frame.x + border, frame.y + border, window_w, window_h);
-    (frame, window)
 }
 
 pub struct VintagePrints {
@@ -179,29 +149,25 @@ impl VintagePrints {
             if let Some(start) = print.leaving {
                 opacity *= 1.0 - Easing::InOutSine.apply(progress(now, start, leave)) as f32;
             }
-            let width = vp.height * WIDTH * print.size;
-            let center = (print.center.0 * vp.width, print.center.1 * vp.height);
-            let (frame, window) =
-                print_rects(print.photo.width() / print.photo.height(), width, center);
-            let framed = FramedPhoto {
-                photo: &print.photo,
-                frame,
-                window,
-                frame_color: PAPER,
-                rotation: print.rotation + print.spin * (1.0 - e),
-                scale: landed(DROP_SCALE, 1.0),
-                // Falls in slightly from above.
-                offset: (0.0, landed(-0.06 * vp.height, 0.0)),
-                // High above the table the shadow is wide and faint.
-                shadow: Some(Shadow::soft(
-                    landed(40.0, 10.0),
-                    landed(28.0, 4.0),
-                    landed(0.25, 0.5),
-                )),
-                tint: Some(TINT),
-                fog: None,
-            };
-            framed.draw(scene, opacity);
+            let long = vp.height * SIZE * print.size;
+            let (w, h) = size_by_long_side(print.photo.width() / print.photo.height(), long);
+            let (cx, cy) = (print.center.0 * vp.width, print.center.1 * vp.height);
+            let rect = Rect::new(cx - w / 2.0, cy - h / 2.0, w, h);
+            let rotation = print.rotation + print.spin * (1.0 - e);
+            let scale = landed(DROP_SCALE, 1.0);
+            // Falls in slightly from above.
+            let dy = landed(-0.06 * vp.height, 0.0);
+            let transform = transform_around(cx, cy, |t| {
+                t.translate(&gtk::graphene::Point::new(0.0, dy))
+                    .rotate(rotation)
+                    .scale(scale, scale)
+            });
+            let layer = scene.push_layer(opacity, None);
+            layer.push(
+                SceneItem::texture(&print.photo.texture, rect)
+                    .transform(transform)
+                    .filter(gtk::gsk::ScalingFilter::Trilinear),
+            );
         }
     }
 }
@@ -249,20 +215,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn frame_is_wider_at_the_bottom() {
-        let (frame, window) = print_rects(1.0, 100.0, (50.0, 50.0));
-        assert!(frame.contains_rect(&window));
-        let top = window.y - frame.y;
-        let bottom = frame.bottom() - window.bottom();
-        assert!((top - 5.5).abs() < 1e-4);
-        assert!((bottom - 20.0).abs() < 1e-4);
-        assert_eq!(frame.center(), (50.0, 50.0));
-        // Panoramas get a clamped window, not a sliver.
-        let (_, window) = print_rects(3.0, 100.0, (0.0, 0.0));
-        assert!((window.width / window.height - WINDOW_ASPECT.1).abs() < 1e-4);
-    }
-
-    #[test]
     fn pile_is_recycled() {
         let mut sim = Sim::new(ID, Viewport::default(), 1.6);
         sim.run(400.0, 1.0 / 20.0);
@@ -276,12 +228,8 @@ mod tests {
     fn first_prints_come_quickly() {
         let mut sim = Sim::new(ID, Viewport::default(), 1.0);
         sim.run(4.0, 1.0 / 30.0);
-        // 3 items per print (frame, photo, tint).
-        assert!(
-            sim.scene.item_count() >= 3 * 3,
-            "{}",
-            sim.scene.item_count()
-        );
+        // One item per print: just the photo.
+        assert!(sim.scene.item_count() >= 3, "{}", sim.scene.item_count());
     }
 
     #[test]
@@ -289,8 +237,8 @@ mod tests {
         let vp = Viewport::default();
         let mut sim = Sim::new(ID, vp, 1.0);
         sim.run(60.0, 1.0 / 20.0);
-        // The frame is the first item of each print's layer; its centre is
-        // the print's centre (the transform turns around it).
+        // Each print's layer holds its photo, centred on the print's centre
+        // (the transform turns around it).
         let centers: Vec<(f32, f32)> = sim
             .scene
             .layers

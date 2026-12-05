@@ -18,7 +18,7 @@ use gtk::gdk;
 use rand::RngExt;
 
 use super::common::{jitter, size_by_long_side, PhotoQueue};
-use super::{Fit, Photo, PhotoSpec, Scene, SceneItem, Shadow, Style, StyleContext, Viewport};
+use super::{Fit, Photo, PhotoSpec, Scene, SceneItem, Style, StyleContext, Viewport};
 use crate::saver::easing::{progress, Easing};
 use crate::saver::geometry::Rect;
 use crate::saver::scene::transform_around;
@@ -228,7 +228,6 @@ impl Tunnel {
                 SceneItem::texture(&shot.photo.texture, rect)
                     .transform(transform.clone())
                     .corner_radius(radius)
-                    .shadow(Shadow::soft(6.0 + 30.0 * scale, 4.0 + 14.0 * scale, 0.55))
                     .filter(gtk::gsk::ScalingFilter::Trilinear),
             );
             // Far away the photo melts into the background.

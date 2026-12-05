@@ -1,4 +1,4 @@
-//! Floating: photos with rounded corners and soft shadows drift across the
+//! Floating: photos with rounded corners (no shadows) drift across the
 //! screen at different depths, gently swaying. They all ride one current
 //! that now and then turns smoothly to another heading (up, down, left or
 //! right, never the same twice in a row), with a breeze that pushes them
@@ -13,7 +13,7 @@ use gtk::gdk;
 use rand::{Rng, RngExt};
 
 use super::common::{fade_in, jitter, size_by_long_side, spread_point, PhotoQueue};
-use super::{Fit, Photo, PhotoSpec, Scene, SceneItem, Shadow, Style, StyleContext, Viewport};
+use super::{Fit, Photo, PhotoSpec, Scene, SceneItem, Style, StyleContext, Viewport};
 use crate::saver::easing::{lerp, progress, Easing};
 use crate::saver::geometry::Rect;
 use crate::saver::scene::transform_around;
@@ -361,7 +361,6 @@ impl Floating {
             SceneItem::texture(&card.photo.texture, rect)
                 .transform(transform.clone())
                 .corner_radius(radius)
-                .shadow(Shadow::soft(8.0 + 22.0 * d, 3.0 + 10.0 * d, 0.55))
                 .filter(gtk::gsk::ScalingFilter::Trilinear),
         );
         // Far cards melt into the background.

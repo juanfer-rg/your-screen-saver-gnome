@@ -2,13 +2,10 @@
 
 use std::collections::VecDeque;
 
-use gtk::gdk;
 use rand::{Rng, RngExt};
 
-use super::{Photo, Scene};
+use super::Photo;
 use crate::saver::easing::{progress, Easing};
-use crate::saver::geometry::Rect;
-use crate::saver::scene::{transform_around, SceneItem, Shadow};
 
 /// Photos that arrived and wait for their turn, at most `capacity` of them
 /// (extra ones are dropped, so memory stays bounded).
@@ -126,73 +123,6 @@ pub fn size_by_long_side(aspect: f32, long: f32) -> (f32, f32) {
         (long, long / aspect)
     } else {
         (long * aspect, long)
-    }
-}
-
-/// A photo in a white (or paper-coloured) frame, as several scene items
-/// that share one transform: the frame with its shadow, then the photo
-/// cover-fitted into `window` (in the same coordinates as `frame`), then
-/// the optional tint and fog.
-pub struct FramedPhoto<'a> {
-    pub photo: &'a Photo,
-    pub frame: Rect,
-    pub window: Rect,
-    pub frame_color: gdk::RGBA,
-    /// Degrees, around the frame's centre.
-    pub rotation: f32,
-    /// Extra scale around the frame's centre.
-    pub scale: f32,
-    /// Extra translation (logical pixels), applied last.
-    pub offset: (f32, f32),
-    pub shadow: Option<Shadow>,
-    /// Drawn over the photo (e.g. a warm vintage tint).
-    pub tint: Option<gdk::RGBA>,
-    /// Drawn over the whole frame (e.g. the background colour, half
-    /// transparent, so far cards fade into it). Unlike an opacity, cards
-    /// behind stay hidden.
-    pub fog: Option<gdk::RGBA>,
-}
-
-impl FramedPhoto<'_> {
-    /// The scene items, bottom to top.
-    pub fn items(&self) -> impl Iterator<Item = SceneItem> {
-        let (cx, cy) = self.frame.center();
-        let (rotation, scale, offset) = (self.rotation, self.scale, self.offset);
-        let transform = transform_around(cx, cy, |t| {
-            t.translate(&gtk::graphene::Point::new(offset.0, offset.1))
-                .rotate(rotation)
-                .scale(scale, scale)
-        });
-        let photo_rect = crate::saver::geometry::fit_rect(
-            self.photo.width(),
-            self.photo.height(),
-            self.window,
-            crate::saver::geometry::Fit::Cover,
-        );
-        let mut frame = SceneItem::color(self.frame_color, self.frame).transform(transform.clone());
-        if let Some(shadow) = self.shadow {
-            frame = frame.shadow(shadow);
-        }
-        let photo = SceneItem::texture(&self.photo.texture, photo_rect)
-            .clip(self.window)
-            .transform(transform.clone())
-            .filter(gtk::gsk::ScalingFilter::Trilinear);
-        let tint = self
-            .tint
-            .map(|color| SceneItem::color(color, self.window).transform(transform.clone()));
-        let fog = self
-            .fog
-            .map(|color| SceneItem::color(color, self.frame).transform(transform));
-        [Some(frame), Some(photo), tint, fog].into_iter().flatten()
-    }
-
-    /// Adds the items to `scene` in a layer of their own, so `opacity`
-    /// fades the framed photo as a whole.
-    pub fn draw(&self, scene: &mut Scene, opacity: f32) {
-        let layer = scene.push_layer(opacity, None);
-        for item in self.items() {
-            layer.push(item);
-        }
     }
 }
 

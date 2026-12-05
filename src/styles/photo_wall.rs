@@ -25,9 +25,7 @@ use gtk::{gdk, graphene, gsk};
 use rand::RngExt;
 
 use super::common::{fade_in, PhotoQueue};
-use super::{
-    Easing, Fit, Photo, PhotoSpec, Scene, SceneItem, Shadow, Style, StyleContext, Viewport,
-};
+use super::{Easing, Fit, Photo, PhotoSpec, Scene, SceneItem, Style, StyleContext, Viewport};
 use crate::saver::easing::{clamp01, progress};
 use crate::saver::geometry::{fit_rect, Rect};
 
@@ -949,7 +947,6 @@ impl PhotoWall {
             if now >= brick.fall {
                 layer.push(
                     SceneItem::color(BACKGROUND, rect)
-                        .shadow(Shadow::soft(0.06 * h, 0.03 * h, 0.6))
                         .transform(transform.clone())
                         .opacity(pose.alpha),
                 );
