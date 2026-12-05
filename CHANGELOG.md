@@ -22,7 +22,8 @@
 - Vintage Prints spread over the whole table instead of piling up in the
   middle.
 - Photo Wall is straight (no tilt) and drawn without transform nodes.
-- No shadows in any style; Vintage Prints shows only the photos (no
+- No shadows in any style and no blur in Floating; Vintage Prints shows
+  only the photos (no
   frame or tint).
 - Lighter rendering: items that are only scaled and moved are drawn
   without a GSK transform node (GSK drew those through offscreen images
@@ -30,7 +31,7 @@
   than half its size; large reductions are super-sampled before Lanczos.
   On an AMD Renoir (`make perf-check`, 90 s per style), GPU busy / render
   thread: Photo Wall 36/51 → 18/20 %, Tunnel 38/43 → 19/28 %, Floating
-  45/41 → 32/33 %, Masonry 34/26 → 21/19 %, Vintage Prints 26/38 → 26/36 %.
+  45/41 → 28/30 %, Masonry 34/26 → 21/19 %, Vintage Prints 26/38 → 26/36 %.
 
 ### Added
 - `make perf-check`: GPU %, rendering and decoding CPU % and fps per style;
