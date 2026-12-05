@@ -19,13 +19,13 @@ Directory: `/mnt/XFiles/Projects/YourScreenSaver`. App ID: `io.github.juanfer_rg
 | 4. Preferences | ✅ Merged; window opened from `main` and Preview used from it (Sliding Panels with the Wallpapers folder). Still to try by hand: the multi-select "Add photos" dialog | `main` @ `618f494` (branch `etapa4-preferencias` @ `c656410`) |
 | 3. Advanced styles | ✅ Merged, then reworked style by style with the user (one child session per style) and merged again: Classic, Ken Burns, Photos (Windows), Floating, Photo Wall, Shifting Tiles, Vintage Prints, Sliding Panels, plus new **Tunnel**, **3D Cube** and **Masonry (Tablero)**; **Reflections removed** (old setting falls back to Classic). 167 tests, `make lint` clean | `main` (style chain merged from `claude/estilo-mosaico-8f112b` @ `3721a8f`) |
 | 5. Daemon + GNOME integration | ✅ Merged; hand-tested on GNOME 50 (idle start, video inhibit, on top with the helper, lock on exit, stop on GNOME lock, systemd user unit) | `main` (branch `claude/etapa5-demonio-a4d9ca` @ `adea5e4`) |
-| 6. Packaging (.deb/.rpm) | Waiting for all | — |
+| 6. Packaging (.deb/.rpm) | ✅ Done: `.deb` built in an ubuntu:24.04 container (glibc ≤ 2.35) installed on 26.04, service started at login, helper enabled on first app launch, `apt remove` left nothing behind; `.deb` install/remove also checked in an ubuntu:24.04 container and `.rpm` (built in a Fedora 42 container) in a fedora:42 container. Translations regenerated, GPL-3.0-or-later | branch `stage6-packaging` |
 
 Repository: `origin` = `github.com/juanfer-rg/your-screen-saver-gnome`; `main` was in sync with `origin/main` before this merge; push after it.
 
 **Test photos:** all manual tests and previews use `/mnt/XFiles/CloudFiles/Mega/Wallpapers` (1,880 photos, 4.3 GB, JPG/JPEG/PNG, no subfolders), set in the dev GSettings (`source-mode=folder`, `folder-path`). It is also the large-folder stress test: unlimited folder mode, fast first photo, no memory growth. The schema default stays `''` (= the user's Pictures folder) because the package is public.
 
-Next: Stage 6 (packaging .deb/.rpm, regenerate translations incl. the new styles, remove the `unused_dependencies` allow). Open items: confirm Photo Wall memory; Preview launched from prefs showed only on eDP-1, not HDMI-1; try the multi-select "Add photos" dialog by hand; check that prefs lists the new styles and not Reflections.
+Next: merge `stage6-packaging`, tag a release and attach the container-built packages. Open items: confirm Photo Wall memory; Preview launched from prefs showed only on eDP-1, not HDMI-1; try the multi-select "Add photos" dialog by hand; check that prefs lists the new styles and not Reflections.
 
 ## Architecture: Rust app plus a minimal helper extension
 - **Everything in Rust** (one `yourscreensaver` binary): idle daemon, photo loading and decoding, rendering and animation, preferences.
@@ -139,7 +139,6 @@ Stable Rust through rustup (Ubuntu 24.04's rustc is old), `libgtk-4-dev`, `libad
 - `image` is built with decoders only (jpeg, png, webp, gif, bmp, tiff, rayon); the default AVIF encoder (rav1e) is left out. HEIC/AVIF pass the extension filter but still need a decoder (Stage 2).
 - Folder shuffle is done in batches while scanning (16, then 256, flushed after 250 ms); the player should pick randomly among the photos received so far. Without shuffle, folder entries are sorted by name.
 - Files mode drops missing files, unsupported extensions and duplicates first, then caps at 100.
-- `[lints.cargo] unused_dependencies = "allow"` in Cargo.toml until every declared dependency is used (remove in Stage 6).
 - xgettext 0.23 has no Rust parser: `make pot` reads `.rs` files as C.
 - Schema defaults chosen: `recursive=true`, `shuffle=true`, `speed=medium`, `idle-minutes=5`, `show-clock=false`, `clock-24h=true`, `require-password=false`, `password-grace-seconds=5` (0–3600), `folder-path=''` (= the Pictures folder).
 
@@ -161,3 +160,11 @@ Stable Rust through rustup (Ubuntu 24.04's rustc is old), `libgtk-4-dev`, `libad
 - `data/io.github.juanfer_rg.YourScreenSaver.desktop` (validated) and icons in `data/icons/hicolor/{scalable,symbolic}/apps/`. `po/POTFILES` lists the new files; `make pot` only extracts `.xml`/`.rs`, so the `.desktop` needs a `-L Desktop` pass in Stage 6. The `.po` files were not touched: the new strings show in English until Stage 6.
 - AT-SPI on GTK 4 exposes no actions for check buttons, combo rows or file-chooser selection, so those were tested with `ui_tests.rs` instead of from outside.
 
+
+## Implementation notes (Stage 6)
+- Packaging metadata in `Cargo.toml` (`[package.metadata.deb]`, `[package.metadata.generate-rpm]`); maintainer scripts in `packaging/deb/` (postinst/prerm/postrm) and `packaging/rpm/` (post/postun). They compile schemas, refresh the icon cache and `systemctl --global enable|disable` the user unit; disabling happens only on real removal, never on upgrade.
+- Dependencies are explicit (`auto-req = "no"` for the rpm, no `$auto` for the deb) because automatic ones list the build host's sonames and versions.
+- `make deb-container` / `make rpm-container` build inside ubuntu:24.04 / fedora:$(FEDORA) with their own `target/<distro>/` toolchain and build dirs. A host build on 26.04 needs glibc 2.43, so release packages must come from the containers.
+- `.desktop` files are translated at build time with `msgfmt --desktop` into `target/desktop/`; the autostart fallback goes to `/etc/xdg/autostart/` (conffile).
+- `make pot` now has a `-L Desktop` pass; `make po` drops obsolete entries. The Rust `\` line continuation in a gettext string made xgettext (C parser) keep the indentation in the msgid, so that string is now on one line.
+- Uninstalling does not stop a daemon that is already running; it exits at logout (documented in the README).
