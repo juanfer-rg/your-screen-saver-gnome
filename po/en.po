@@ -208,7 +208,7 @@ msgstr "Columns of photos scrolling up, some growing across several columns"
 
 #: src/prefs/logic.rs:105
 msgid "Photo Wall"
-msgstr "Photo folder"
+msgstr "Photo Wall"
 
 #: src/prefs/logic.rs:106
 msgid "An endless wall of small tilted photos drifting by"
@@ -250,11 +250,11 @@ msgstr "Source"
 
 #: src/prefs/source_page.rs:27
 msgid "Show photos from"
-msgstr "Show the photos in random order."
+msgstr "Show photos from"
 
 #: src/prefs/source_page.rs:29
 msgid "A folder"
-msgstr "Photo folder"
+msgstr "A folder"
 
 #: src/prefs/source_page.rs:61 src/prefs/source_page.rs:68
 msgid "Folder"
@@ -270,11 +270,11 @@ msgstr "Choose…"
 
 #: src/prefs/source_page.rs:89
 msgid "Photos found"
-msgstr "Photo folder"
+msgstr "Photos found"
 
 #: src/prefs/source_page.rs:106
 msgid "Choose a photo folder"
-msgstr "Photo folder"
+msgstr "Choose a photo folder"
 
 #: src/prefs/source_page.rs:218
 msgid "{} photo"
@@ -288,11 +288,11 @@ msgstr "Searching… {}"
 
 #: src/prefs/source_page.rs:248 src/prefs/source_page.rs:376
 msgid "Photos"
-msgstr "Photo source"
+msgstr "Photos"
 
 #: src/prefs/source_page.rs:253 src/prefs/source_page.rs:388
 msgid "Add photos"
-msgstr "Individual photos"
+msgstr "Add photos"
 
 #: src/prefs/source_page.rs:258
 msgid "Remove all"
@@ -354,11 +354,11 @@ msgstr "General"
 
 #: src/prefs/general_page.rs:26
 msgid "Start"
-msgstr "Start after"
+msgstr "Start"
 
 #: src/prefs/general_page.rs:29
 msgid "Start after (minutes)"
-msgstr "Start after"
+msgstr "Start after (minutes)"
 
 #: src/prefs/general_page.rs:31
 msgid "Minutes without using the computer; 0 means never"
@@ -374,7 +374,7 @@ msgstr "Clock"
 
 #: src/prefs/general_page.rs:63
 msgid "24-hour format"
-msgstr "24-hour clock"
+msgstr "24-hour format"
 
 #: src/prefs/general_page.rs:79
 msgid "Security"
@@ -382,7 +382,7 @@ msgstr "Security"
 
 #: src/prefs/general_page.rs:84
 msgid "Lock the session when the screensaver is dismissed"
-msgstr "Lock the session when the screensaver is dismissed."
+msgstr "Lock the session when the screensaver is dismissed"
 
 #: src/prefs/general_page.rs:92
 msgid "Grace period (seconds)"
@@ -446,8 +446,7 @@ msgstr "It failed to start; the screensaver may open behind other windows."
 
 #: src/prefs/general_page.rs:224
 msgid "Not enabled; the screensaver may open behind other windows."
-msgstr ""
-"Seconds the screensaver may run before dismissing it locks the session."
+msgstr "Not enabled; the screensaver may open behind other windows."
 
 #: src/prefs/general_page.rs:292
 msgid "The extension could not be enabled."

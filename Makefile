@@ -17,7 +17,7 @@ UNIT        := yourscreensaver.service
 DEV_ENV     := GSETTINGS_SCHEMA_DIR=$(CURDIR)/data YOURSCREENSAVER_LOCALEDIR=$(LOCALE_DIR)
 
 .PHONY: build run preview daemon test lint ext-lint fmt schemas install-dev uninstall-dev ext-enable ext-disable \
-	logs pot po mo desktop release deb rpm deb-container rpm-container clean
+	logs pot po check-po mo desktop release deb rpm deb-container rpm-container clean
 
 build:
 	cargo build
@@ -38,7 +38,7 @@ daemon: schemas mo
 test:
 	cargo test
 
-lint:
+lint: check-po
 	cargo fmt --check
 	cargo clippy --all-targets -- -D warnings
 
@@ -95,14 +95,26 @@ pot:
 	xgettext -j --from-code=UTF-8 -L Desktop -o $(POT) $(filter %.desktop,$(POTFILES))
 
 ## Merge the template into every po/<lang>.po (creating the ones listed in LINGUAS that are missing).
+## No fuzzy matching: a guessed translation of a *different* string is worse than
+## none (v0.1.0 shipped "Photo Wall" as "Photo folder"). New strings stay untranslated.
+## en.po is regenerated from the template so every msgstr equals its msgid.
 po: pot
 	@for lang in $(LINGUAS); do \
-		if [ -f po/$$lang.po ]; then \
-			echo "msgmerge $$lang"; msgmerge -q -U --backup=none po/$$lang.po $(POT); \
+		if [ "$$lang" = en ] && [ -f po/en.po ]; then \
+			echo "msgen en"; awk '{ print } /^$$/ { exit }' po/en.po > po/en.po.tmp; \
+			msgen $(POT) | awk 'body { print } /^$$/ { body = 1 }' >> po/en.po.tmp; \
+			mv po/en.po.tmp po/en.po; \
+			msgmerge -q -U --no-fuzzy-matching --backup=none po/en.po $(POT); \
+		elif [ -f po/$$lang.po ]; then \
+			echo "msgmerge $$lang"; msgmerge -q -U --no-fuzzy-matching --backup=none po/$$lang.po $(POT); \
 			msgattrib --no-obsolete -o po/$$lang.po po/$$lang.po; \
 		else \
 			echo "msginit $$lang"; msginit --no-translator -l $$lang -i $(POT) -o po/$$lang.po; \
 		fi; done
+
+## Fail on fuzzy entries and on an en.po msgstr that differs from its msgid.
+check-po:
+	po/check-po.sh
 
 ## Compile translations into target/locale/<lang>/LC_MESSAGES/yourscreensaver.mo.
 mo:
