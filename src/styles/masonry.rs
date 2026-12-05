@@ -1,5 +1,5 @@
 //! Masonry (a Pinterest-like board): columns of photos with rounded corners
-//! and soft shadows, each at its own shape (no cropping beyond extreme
+//! and no shadows (cheaper to draw), each at its own shape (no cropping beyond extreme
 //! panoramas or tall strips), scrolling up together. Photos that leave the
 //! top are released and new ones join the shortest column at the bottom.
 //! Each photo slides a little inside its tile as it goes up (a slight
@@ -26,9 +26,7 @@ use rand::seq::{IndexedRandom, SliceRandom};
 use rand::RngExt;
 
 use super::common::{fade_in, PhotoQueue};
-use super::{
-    Easing, Fit, Photo, PhotoSpec, Scene, SceneItem, Shadow, Style, StyleContext, Viewport,
-};
+use super::{Easing, Fit, Photo, PhotoSpec, Scene, SceneItem, Style, StyleContext, Viewport};
 use crate::saver::geometry::{fit_rect, Rect};
 use crate::saver::scene::Layer;
 
@@ -89,8 +87,6 @@ const FADE_IN: f64 = 0.7;
 
 /// Pure black, so OLED screens stay off where there are no photos.
 const BACKGROUND: gdk::RGBA = gdk::RGBA::BLACK;
-/// Black like the background: an empty cell shows nothing (OLED screens).
-const PLACEHOLDER: gdk::RGBA = gdk::RGBA::BLACK;
 
 /// Columns for a `width` × `height` screen.
 fn column_count(width: f32, height: f32) -> usize {
@@ -791,28 +787,12 @@ impl Masonry {
             .sum()
     }
 
-    /// A soft shadow, larger while a photo is `lift`ed (growing or
-    /// shrinking).
-    fn shadow(&self, lift: f32) -> Shadow {
-        let h = self.viewport.height;
-        Shadow::soft(
-            h * (0.016 + 0.03 * lift),
-            h * (0.006 + 0.012 * lift),
-            0.6 + 0.15 * lift,
-        )
-    }
-
-    fn push_tile(&self, layer: &mut Layer, item: &Item, tile: Rect, now: f64, lift: f32) {
+    fn push_tile(&self, layer: &mut Layer, item: &Item, tile: Rect, now: f64) {
         let vp = self.viewport;
         let radius = self.radius();
         if tile.bottom() < -radius * 2.0 || tile.y > vp.height + radius * 2.0 {
             return;
         }
-        layer.push(
-            SceneItem::color(PLACEHOLDER, tile)
-                .corner_radius(radius)
-                .shadow(self.shadow(lift)),
-        );
         let photo = &item.photo;
         layer.push(
             SceneItem::texture(
@@ -845,14 +825,13 @@ impl Masonry {
         let duration = self.resize_time();
         let layer = scene.push_layer(1.0, None);
         for (item, tile) in self.tiles(now) {
-            self.push_tile(layer, item, tile, now, 0.0);
+            self.push_tile(layer, item, tile, now);
         }
         // Wide photos on top, the ones resizing last.
         let mut spans: Vec<&Span> = self.spans.iter().collect();
         spans.sort_by(|a, b| a.moving(now, duration).total_cmp(&b.moving(now, duration)));
         for span in spans {
-            let lift = span.moving(now, duration);
-            self.push_tile(layer, &span.item, self.span_rect(span, now), now, lift);
+            self.push_tile(layer, &span.item, self.span_rect(span, now), now);
         }
     }
 }
