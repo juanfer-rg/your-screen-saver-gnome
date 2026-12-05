@@ -47,8 +47,10 @@ impl LoadRequest {
     }
 }
 
-/// A decoded, oriented and resized image: tightly packed 8-bit RGB or RGBA
-/// (straight alpha) rows.
+/// A decoded, oriented and resized image: tightly packed 8-bit RGBA rows
+/// (straight alpha), or RGBX when opaque (the 4th byte unused) so GSK can
+/// upload it to the GPU as is: converting 3-byte RGB happens on the main
+/// thread while drawing and costs a frame for large photos.
 #[derive(Clone, PartialEq, Eq)]
 pub struct DecodedImage {
     pub width: u32,
@@ -70,11 +72,7 @@ impl fmt::Debug for DecodedImage {
 
 impl DecodedImage {
     pub fn bytes_per_pixel(&self) -> usize {
-        if self.has_alpha {
-            4
-        } else {
-            3
-        }
+        4
     }
 
     pub fn stride(&self) -> usize {
@@ -86,7 +84,7 @@ impl DecodedImage {
         let format = if self.has_alpha {
             gdk::MemoryFormat::R8g8b8a8
         } else {
-            gdk::MemoryFormat::R8g8b8
+            gdk::MemoryFormat::R8g8b8x8
         };
         let stride = self.stride();
         let bytes = glib::Bytes::from_owned(self.data);
@@ -184,7 +182,7 @@ pub fn decode_bytes(data: &[u8], width: u32, height: u32, fit: Fit) -> Result<De
             width: out_w,
             height: out_h,
             has_alpha,
-            data: out,
+            data: if has_alpha { out } else { rgbx(&out) },
         });
     }
     let mut image = if has_alpha {
@@ -199,7 +197,7 @@ pub fn decode_bytes(data: &[u8], width: u32, height: u32, fit: Fit) -> Result<De
     let data = if has_alpha {
         image.into_rgba8().into_raw()
     } else {
-        image.into_rgb8().into_raw()
+        rgbx(&image.into_rgb8().into_raw())
     };
     Ok(DecodedImage {
         width,
@@ -207,6 +205,15 @@ pub fn decode_bytes(data: &[u8], width: u32, height: u32, fit: Fit) -> Result<De
         has_alpha,
         data,
     })
+}
+
+/// Tightly packed RGB as RGBX (opaque).
+fn rgbx(rgb: &[u8]) -> Vec<u8> {
+    let mut out = Vec::with_capacity(rgb.len() / 3 * 4);
+    for &[r, g, b] in rgb.as_chunks::<3>().0 {
+        out.extend_from_slice(&[r, g, b, 255]);
+    }
+    out
 }
 
 /// Why a photo could not be loaded (already logged by the loader).
@@ -440,7 +447,7 @@ mod tests {
         let data = encode(&img, image::ImageFormat::Png);
         let out = decode_bytes(&data, 100, 100, Fit::Contain).unwrap();
         assert_eq!((out.width, out.height, out.has_alpha), (100, 50, false));
-        assert_eq!(out.data.len(), 100 * 50 * 3);
+        assert_eq!(out.data.len(), 100 * 50 * 4);
         // Colour survives the resize.
         assert!(out.data[..3]
             .iter()

@@ -107,7 +107,7 @@ pub fn style_label(id: &str) -> Option<(String, String)> {
         ),
         "shifting_tiles" => (
             gettext("Shifting Tiles"),
-            gettext("A mosaic whose tiles flip or slide to new photos"),
+            gettext("A mosaic of photos that change one by one, rearranged now and then by a wave"),
         ),
         "vintage_prints" => (
             gettext("Vintage Prints"),
