@@ -3,8 +3,8 @@
 //! that now and then turns smoothly to another heading (up, down, left or
 //! right, never the same twice in a row), with a breeze that pushes them
 //! slightly sideways so they cross diagonally. Near cards are larger,
-//! faster and sharp; far ones are small, slow, blurred and veiled by fog,
-//! which gives a gentle parallax.
+//! faster; far ones are small, slow and veiled by fog (no blur, which is
+//! costly to draw), which gives a gentle parallax.
 
 use std::f64::consts::{FRAC_PI_2, PI, TAU};
 
@@ -34,10 +34,6 @@ const SIZE_FAR: f32 = 0.24;
 const CORNER: f32 = 0.035;
 /// How visible the farthest cards are (the rest is background-coloured fog).
 const OPACITY_FAR: f32 = 0.55;
-/// Blur of the farthest cards (fraction of the screen height); cards nearer
-/// than `FOCUS` (depth) are sharp.
-const BLUR_FAR: f32 = 0.0035;
-const FOCUS: f32 = 0.5;
 /// The first cards, placed on screen right away, fade in over this long.
 const FADE_IN: f64 = 1.2;
 /// Photos kept ready for the next cards.
@@ -356,7 +352,6 @@ impl Floating {
         let transform = transform_around(cx, cy, |t| t.rotate(card.tilt + SWAY_TILT * swing));
         let radius = long * CORNER;
         let layer = scene.push_layer(fade_in(now, card.born, FADE_IN), None);
-        layer.set_blur(blur(d) * vp.height);
         layer.push(
             SceneItem::texture(&card.photo.texture, rect)
                 .transform(transform.clone())
@@ -375,11 +370,6 @@ impl Floating {
             );
         }
     }
-}
-
-/// Blur of a card at `depth`, as a fraction of the screen height.
-fn blur(depth: f32) -> f32 {
-    BLUR_FAR * ((FOCUS - depth) / FOCUS).max(0.0)
 }
 
 /// Moves `point` back against `forward` (a unit vector) until a card
@@ -494,14 +484,10 @@ mod tests {
     }
 
     #[test]
-    fn depth_sets_size_speed_and_blur() {
+    fn depth_sets_size_and_speed() {
         let style = Floating::new(&StyleContext::new(Viewport::default(), 1.0));
         assert!(style.crossing(1.0) < style.crossing(0.0));
         assert!(style.long_side(1.0) > style.long_side(0.0));
-        assert!((blur(0.0) - BLUR_FAR).abs() < 1e-6);
-        assert!(blur(0.3) > 0.0 && blur(0.3) < blur(0.0));
-        assert_eq!(blur(FOCUS), 0.0);
-        assert_eq!(blur(1.0), 0.0);
     }
 
     #[test]
