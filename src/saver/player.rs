@@ -13,6 +13,7 @@ use gtk::prelude::*;
 use super::canvas::SaverCanvas;
 use super::easing::{lerp, progress, Easing};
 use super::playlist::Playlist;
+use super::scene::Layer;
 use super::scene::Viewport;
 use crate::loader::{LoadRequest, Loader};
 use crate::styles::{Photo, StyleContext, StyleRunner};
@@ -59,6 +60,7 @@ struct FrameStats {
     items: u64,
     shadows: u64,
     blurs: u64,
+    drawn: u64,
 }
 
 /// What one frame cost, for [`FrameStats`].
@@ -69,6 +71,8 @@ struct FrameCost {
     items: u64,
     shadows: u64,
     blurs: u64,
+    /// 1 if the frame was drawn, 0 if skipped (nothing changed).
+    drawn: u64,
 }
 
 impl FrameStats {
@@ -83,6 +87,7 @@ impl FrameStats {
         self.items += cost.items;
         self.shadows += cost.shadows;
         self.blurs += cost.blurs;
+        self.drawn += cost.drawn;
         if let Some(last) = self.last {
             self.longest = self.longest.max(time - last);
         }
@@ -94,7 +99,7 @@ impl FrameStats {
             let n = u64::from(self.frames.max(1));
             log::debug!(
                 "{}: {fps:.1} fps, longest frame {:.1} ms; per frame: style {:.2} ms, \
-                 snapshot {:.2} ms, {} items, {} shadows, {} blurred layers",
+                 snapshot {:.2} ms, {} items, {} shadows, {} blurred layers; {}% drawn",
                 monitor.unwrap_or("?"),
                 self.longest as f64 / 1000.0,
                 self.advance_us as f64 / n as f64 / 1000.0,
@@ -102,6 +107,7 @@ impl FrameStats {
                 self.items / n,
                 self.shadows / n,
                 self.blurs / n,
+                self.drawn * 100 / n,
             );
             *self = Self {
                 last: Some(time),
@@ -127,6 +133,9 @@ pub struct Player {
     fade: Fade,
     opacity: f32,
     stats: FrameStats,
+    /// What the canvas drew last (background and layers), to skip redraws
+    /// while nothing moves.
+    drawn: Option<(gdk::RGBA, Vec<Layer>)>,
 }
 
 impl std::fmt::Debug for Player {
@@ -184,6 +193,7 @@ impl Player {
             },
             opacity: 0.0,
             stats: FrameStats::default(),
+            drawn: None,
         }
     }
 
@@ -234,12 +244,31 @@ impl Player {
                 }
             }
         }
+        let opacity = self.fade.value(now);
+        let faded = opacity != self.opacity;
+        self.opacity = opacity;
+        self.canvas.set_master_opacity(self.opacity);
+        let clock = self.canvas.update_clock();
+        // Styles that pause (a print lying on the table, a slide holding)
+        // rebuild the same scene: drawing it again would still cost GSK a
+        // full frame, so only redraw when something changed.
+        let scene_changed = {
+            let scene = self.canvas.scene();
+            let same = self
+                .drawn
+                .as_ref()
+                .is_some_and(|(bg, layers)| scene.same_as(bg, layers));
+            if !same {
+                self.drawn = Some((scene.background, scene.layers.clone()));
+            }
+            !same
+        };
+        if scene_changed || faded || clock || self.canvas.warming_up() {
+            cost.drawn = 1;
+            self.canvas.queue_draw();
+        }
         self.stats
             .frame(frame_time, self.monitor.connector().as_deref(), cost);
-        self.opacity = self.fade.value(now);
-        self.canvas.set_master_opacity(self.opacity);
-        self.canvas.update_clock();
-        self.canvas.queue_draw();
     }
 
     fn update_viewport(&mut self) {
@@ -315,6 +344,7 @@ impl Player {
 
     /// Releases every texture this monitor holds.
     pub fn release(&mut self) {
+        self.drawn = None;
         self.canvas.release();
         self.upcoming.clear();
         self.arrived.borrow_mut().clear();

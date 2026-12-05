@@ -66,7 +66,7 @@ impl Default for Viewport {
 }
 
 /// What an item paints.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum Content {
     /// A photo (or any texture), stretched to the item's rect.
     Texture(gdk::Texture),
@@ -128,7 +128,7 @@ impl FadeMask {
 /// stretched to `rect` inside `clip` (rounded by `corner_radius`) and
 /// through `mask`, all at `opacity` (outside the item's clip, or its rect
 /// if it has no clip, a masked item is not drawn).
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct SceneItem {
     pub content: Content,
     /// Destination rectangle, logical pixels, before `transform`.
@@ -210,7 +210,7 @@ impl SceneItem {
 }
 
 /// A group of items sharing one opacity. See the module docs.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Layer {
     /// Group opacity, `0..=1`.
     pub opacity: f32,
@@ -292,6 +292,12 @@ impl Scene {
         self.layers.last_mut().expect("just pushed")
     }
 
+    /// Whether `self` draws exactly what `layers` (with `background`)
+    /// did: same textures, geometry, transforms and opacities.
+    pub fn same_as(&self, background: &gdk::RGBA, layers: &[Layer]) -> bool {
+        self.background == *background && self.layers == layers
+    }
+
     /// Shortcut: a fully opaque layer without fill holding one item.
     pub fn push_item(&mut self, item: SceneItem) {
         self.push_layer(1.0, None).push(item);
@@ -324,6 +330,23 @@ pub fn transform_around(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn same_scene_is_detected() {
+        let build = |x: f32, angle: f32| {
+            let mut scene = Scene::new();
+            scene.push_item(
+                SceneItem::color(gdk::RGBA::WHITE, Rect::new(x, 0.0, 10.0, 10.0))
+                    .transform(gsk::Transform::new().rotate(angle)),
+            );
+            scene
+        };
+        let a = build(1.0, 5.0);
+        assert!(build(1.0, 5.0).same_as(&a.background, &a.layers));
+        assert!(!build(2.0, 5.0).same_as(&a.background, &a.layers));
+        assert!(!build(1.0, 6.0).same_as(&a.background, &a.layers));
+        assert!(!build(1.0, 5.0).same_as(&gdk::RGBA::WHITE, &a.layers));
+    }
 
     #[test]
     fn layers_are_reused() {

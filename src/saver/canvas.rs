@@ -4,7 +4,7 @@
 //! rebuilds the scene and the canvas only calls `queue_draw`, never
 //! `queue_resize`, so there is no relayout per frame.
 
-use std::cell::{Cell, RefCell, RefMut};
+use std::cell::{Cell, Ref, RefCell, RefMut};
 
 use gtk::prelude::*;
 use gtk::subclass::prelude::*;
@@ -384,6 +384,11 @@ impl SaverCanvas {
     }
 
     /// The scene, for the style to rebuild. Call `queue_draw` afterwards.
+    /// The scene as the style left it.
+    pub fn scene(&self) -> Ref<'_, Scene> {
+        self.imp().scene.borrow()
+    }
+
     pub fn scene_mut(&self) -> RefMut<'_, Scene> {
         self.imp().scene.borrow_mut()
     }
@@ -403,11 +408,19 @@ impl SaverCanvas {
     }
 
     /// Updates the clock text and size if needed.
-    pub fn update_clock(&self) {
+    /// Returns whether the clock changed (and needs drawing).
+    pub fn update_clock(&self) -> bool {
         let height = self.height() as f32;
-        if let Some(clock) = &mut *self.imp().clock.borrow_mut() {
-            clock.update(height);
-        }
+        self.imp()
+            .clock
+            .borrow_mut()
+            .as_mut()
+            .is_some_and(|clock| clock.update(height))
+    }
+
+    /// Whether freshly delivered textures still wait for their warm-up draw.
+    pub fn warming_up(&self) -> bool {
+        !self.imp().warm_up.borrow().is_empty()
     }
 
     /// Uploads `texture` to the GPU ahead of time (see [`WARM_UP_FRAMES`]).

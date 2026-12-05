@@ -24,6 +24,9 @@
 - Photo Wall is straight (no tilt) and drawn without transform nodes.
 - No shadows in any style and no blur in Floating; Vintage Prints shows
   only the photos (no frame or tint).
+- Frames whose scene did not change are not drawn again (a print lying on
+  the table, a slide holding): Vintage Prints draws ~25 % of the frames,
+  Classic and Sliding Panels 15–40 %.
 - Lighter rendering: items that are only scaled and moved are drawn
   without a GSK transform node (GSK drew those through offscreen images
   every frame); trilinear filtering only when a photo is drawn at less
