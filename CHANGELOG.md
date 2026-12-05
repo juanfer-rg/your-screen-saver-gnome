@@ -23,8 +23,7 @@
   middle.
 - Photo Wall is straight (no tilt) and drawn without transform nodes.
 - No shadows in any style and no blur in Floating; Vintage Prints shows
-  only the photos (no
-  frame or tint).
+  only the photos (no frame or tint).
 - Lighter rendering: items that are only scaled and moved are drawn
   without a GSK transform node (GSK drew those through offscreen images
   every frame); trilinear filtering only when a photo is drawn at less
