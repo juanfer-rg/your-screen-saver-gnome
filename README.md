@@ -34,16 +34,20 @@ Download the package for your distribution from the
 install it. A single package contains the application, its background service and the
 helper GNOME Shell extension.
 
+> **No release has been published yet.** Until the first one is out, build the packages
+> yourself as described in [Building from source](#building-from-source) (`make
+> deb-container` or `make rpm-container`) and install the file from `dist/`.
+
 On Ubuntu (24.04 or later) or Debian, open the `.deb` with App Center, or run:
 
 ```bash
-sudo apt install ./yourscreensaver_*.deb
+sudo apt install ./your-screen-saver_*.deb
 ```
 
 On Fedora (40 or later):
 
 ```bash
-sudo dnf install ./yourscreensaver-*.rpm
+sudo dnf install ./your-screen-saver-*.rpm
 ```
 
 The package compiles the GSettings schema and enables the `yourscreensaver.service` systemd
@@ -97,13 +101,13 @@ gsettings list-recursively io.github.juanfer_rg.YourScreenSaver
 On Ubuntu or Debian:
 
 ```bash
-sudo apt remove yourscreensaver
+sudo apt remove your-screen-saver
 ```
 
 On Fedora:
 
 ```bash
-sudo dnf remove yourscreensaver
+sudo dnf remove your-screen-saver
 ```
 
 This removes the application, the helper extension and the schema, and disables the
@@ -150,8 +154,8 @@ where the helper extension reports errors.
 ### Packages
 
 ```bash
-make deb    # dist/yourscreensaver_<version>-1_amd64.deb
-make rpm    # dist/yourscreensaver-<version>-1.x86_64.rpm
+make deb    # dist/your-screen-saver_<version>-1_amd64.deb
+make rpm    # dist/your-screen-saver-<version>-1.x86_64.rpm
 ```
 
 Both targets build the release binary, compile the translations and merge them into the

@@ -56,7 +56,7 @@ opt-level = 3
 # Packaging. `make deb` / `make rpm` build the release binary, the translated
 # .desktop files and the .mo files under target/ first; the paths below point there.
 [package.metadata.deb]
-name = "yourscreensaver"
+name = "your-screen-saver"
 maintainer = "JuanFer <juanfer-rg@users.noreply.github.com>"
 copyright = "2026 YourScreenSaver contributors"
 license-file = ["LICENSE", "0"]
@@ -80,12 +80,12 @@ assets = [
     ["target/locale/en/LC_MESSAGES/yourscreensaver.mo", "usr/share/locale/en/LC_MESSAGES/", "644"],
     ["helper-extension/metadata.json", "usr/share/gnome-shell/extensions/yourscreensaver-helper@juanfer-rg.github.io/", "644"],
     ["helper-extension/extension.js", "usr/share/gnome-shell/extensions/yourscreensaver-helper@juanfer-rg.github.io/", "644"],
-    ["README.md", "usr/share/doc/yourscreensaver/", "644"],
+    ["README.md", "usr/share/doc/your-screen-saver/", "644"],
 ]
 conf-files = ["/etc/xdg/autostart/io.github.juanfer_rg.YourScreenSaver.Daemon.desktop"]
 
 [package.metadata.generate-rpm]
-name = "yourscreensaver"
+name = "your-screen-saver"
 summary = "macOS-style photo screensaver for GNOME"
 license = "GPL-3.0-or-later"
 url = "https://github.com/juanfer-rg/your-screen-saver-gnome"
@@ -105,8 +105,8 @@ assets = [
     { source = "target/locale/en/LC_MESSAGES/yourscreensaver.mo", dest = "/usr/share/locale/en/LC_MESSAGES/yourscreensaver.mo", mode = "644" },
     { source = "helper-extension/metadata.json", dest = "/usr/share/gnome-shell/extensions/yourscreensaver-helper@juanfer-rg.github.io/metadata.json", mode = "644" },
     { source = "helper-extension/extension.js", dest = "/usr/share/gnome-shell/extensions/yourscreensaver-helper@juanfer-rg.github.io/extension.js", mode = "644" },
-    { source = "LICENSE", dest = "/usr/share/licenses/yourscreensaver/LICENSE", mode = "644", doc = true },
-    { source = "README.md", dest = "/usr/share/doc/yourscreensaver/README.md", mode = "644", doc = true },
+    { source = "LICENSE", dest = "/usr/share/licenses/your-screen-saver/LICENSE", mode = "644", doc = true },
+    { source = "README.md", dest = "/usr/share/doc/your-screen-saver/README.md", mode = "644", doc = true },
 ]
 
 [package.metadata.generate-rpm.requires]

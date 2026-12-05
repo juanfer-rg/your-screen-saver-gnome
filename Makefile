@@ -121,14 +121,14 @@ release: mo desktop
 	glib-compile-schemas --strict --dry-run data/
 	cargo build --release
 
-## Build dist/yourscreensaver_<version>-1_<arch>.deb (installs cargo-deb if missing).
+## Build dist/your-screen-saver_<version>-1_<arch>.deb (installs cargo-deb if missing).
 ## For a .deb that also runs on Ubuntu 24.04, use `make deb-container` instead.
 deb: release
 	@command -v cargo-deb >/dev/null || cargo install cargo-deb
 	@mkdir -p dist
 	cargo deb --no-build -o dist/
 
-## Build dist/yourscreensaver-<version>-1.<arch>.rpm (installs cargo-generate-rpm if missing).
+## Build dist/your-screen-saver-<version>-1.<arch>.rpm (installs cargo-generate-rpm if missing).
 rpm: release
 	@command -v cargo-generate-rpm >/dev/null || cargo install cargo-generate-rpm
 	@mkdir -p dist

@@ -167,5 +167,5 @@ Stable Rust through rustup (Ubuntu 24.04's rustc is old), `libgtk-4-dev`, `libad
 - `make deb-container` / `make rpm-container` build inside ubuntu:24.04 / fedora:$(FEDORA) with their own `target/<distro>/` toolchain and build dirs. A host build on 26.04 needs glibc 2.43, so release packages must come from the containers.
 - `.desktop` files are translated at build time with `msgfmt --desktop` into `target/desktop/`; the autostart fallback goes to `/etc/xdg/autostart/` (conffile).
 - `make pot` now has a `-L Desktop` pass; `make po` drops obsolete entries. The Rust `\` line continuation in a gettext string made xgettext (C parser) keep the indentation in the msgid, so that string is now on one line.
-- The command is `your-screen-saver` and the app grid shows “Your Screen Saver”; the crate, package, service, gettext domain and app id keep the `yourscreensaver` / `YourScreenSaver` spelling.
+- The command is `your-screen-saver` and the app grid shows “Your Screen Saver”; the package is `your-screen-saver` too; the crate, service, gettext domain and app id keep the `yourscreensaver` / `YourScreenSaver` spelling.
 - Uninstalling does not stop a daemon that is already running; it exits at logout (documented in the README).
