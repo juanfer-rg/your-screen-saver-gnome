@@ -43,8 +43,18 @@ fn main() -> Result<()> {
     times.sort_by(f64::total_cmp);
     gtk::init()?;
     let display = gdk::Display::default().context("no display")?;
-    let renderer = gsk::GLRenderer::new();
-    renderer.realize_for_display(&display)?;
+    // RENDERER=surface uses the renderer GTK would pick for a window
+    // (honours GSK_RENDERER, e.g. vulkan); RENDERER=cairo; default: gl.
+    let surface = gdk::Surface::new_toplevel(&display);
+    let renderer: gsk::Renderer = match std::env::var("RENDERER").as_deref() {
+        Ok("surface") => gsk::Renderer::for_surface(&surface).context("no renderer")?,
+        Ok("cairo") => gsk::CairoRenderer::new().upcast(),
+        _ => gsk::GLRenderer::new().upcast(),
+    };
+    if !renderer.is_realized() {
+        renderer.realize_for_display(&display)?;
+    }
+    eprintln!("renderer: {}", renderer.type_().name());
 
     let mut paths: Vec<PathBuf> = std::fs::read_dir(&folder)?
         .filter_map(|e| e.ok().map(|e| e.path()))

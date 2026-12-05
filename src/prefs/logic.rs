@@ -61,7 +61,9 @@ pub const STYLE_ORDER: &[&str] = &[
     "ken_burns",
     "windows_photos",
     "floating",
-    "reflections",
+    "tunnel",
+    "cube",
+    "masonry",
     "photo_wall",
     "shifting_tiles",
     "vintage_prints",
@@ -73,7 +75,7 @@ pub fn style_label(id: &str) -> Option<(String, String)> {
     let (name, description) = match id {
         "classic" => (
             gettext("Classic"),
-            gettext("Photos crossfade one after another, without motion"),
+            gettext("Photos crossfade slowly one after another, sometimes as a collage"),
         ),
         "ken_burns" => (
             gettext("Ken Burns"),
@@ -81,15 +83,23 @@ pub fn style_label(id: &str) -> Option<(String, String)> {
         ),
         "windows_photos" => (
             gettext("Photos (Windows 11)"),
-            gettext("A long crossfade with a gentle pan and zoom"),
+            gettext("Moving photos and collages with fades, wipes and pushes"),
         ),
         "floating" => (
             gettext("Floating"),
-            gettext("Framed photos drift up the screen at different depths"),
+            gettext("Photos drift across the screen at different depths, changing direction now and then"),
         ),
-        "reflections" => (
-            gettext("Reflections"),
-            gettext("A carousel of photos reflected on a glossy floor"),
+        "tunnel" => (
+            gettext("Tunnel"),
+            gettext("Photos fly towards you through a winding tunnel of stars"),
+        ),
+        "cube" => (
+            gettext("Cube"),
+            gettext("A 3D cube turns in every direction to show new photos"),
+        ),
+        "masonry" => (
+            gettext("Board"),
+            gettext("Columns of photos scrolling up, some growing across several columns"),
         ),
         "photo_wall" => (
             gettext("Photo Wall"),
@@ -97,7 +107,7 @@ pub fn style_label(id: &str) -> Option<(String, String)> {
         ),
         "shifting_tiles" => (
             gettext("Shifting Tiles"),
-            gettext("A mosaic whose tiles flip or slide to new photos"),
+            gettext("A mosaic of photos that change one by one, rearranged now and then by a wave"),
         ),
         "vintage_prints" => (
             gettext("Vintage Prints"),

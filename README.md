@@ -10,8 +10,8 @@ photos, with the styles and options you know from macOS.
 
 - **Your photos:** a whole folder (optionally including subfolders, with no limit on the
   number of photos) or up to 100 hand-picked photos.
-- **Styles:** Classic, Ken Burns, Photos (Windows 11), Floating, Reflections, Photo Wall,
-  Shifting Tiles, Vintage Prints and Sliding Panels.
+- **Styles:** Classic, Ken Burns, Photos (Windows 11), Floating, Tunnel, Cube, Board,
+  Photo Wall, Shifting Tiles, Vintage Prints and Sliding Panels.
 - **Options:** start after 1–60 minutes of inactivity, shuffle, slow/medium/fast speed,
   live preview, an optional clock, and asking for your password when you come back.
 - **Smart:** does not start while a video is playing full screen, and gets out of the way

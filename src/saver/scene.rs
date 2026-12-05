@@ -124,9 +124,10 @@ impl FadeMask {
 /// One thing to draw.
 ///
 /// Drawing order: `transform` is applied (in viewport coordinates, origin
-/// top-left), then `clip`, then the shadow, then the content stretched to
-/// `rect`, all at `opacity` and through `mask` (outside the item's clip,
-/// or its rect if it has no clip, a masked item is not drawn).
+/// top-left), then the shadow of `rect` (not clipped), then the content
+/// stretched to `rect` inside `clip` (rounded by `corner_radius`) and
+/// through `mask`, all at `opacity` (outside the item's clip, or its rect
+/// if it has no clip, a masked item is not drawn).
 #[derive(Debug, Clone)]
 pub struct SceneItem {
     pub content: Content,
@@ -144,6 +145,9 @@ pub struct SceneItem {
     pub filter: ScalingFilter,
     /// Alpha mask (e.g. a reflection fading out).
     pub mask: Option<FadeMask>,
+    /// Rounded corners (logical pixels) of the clip, or of the rect when
+    /// there is no clip; the shadow follows them.
+    pub corner_radius: f32,
 }
 
 impl SceneItem {
@@ -165,6 +169,7 @@ impl SceneItem {
             shadow: None,
             filter: ScalingFilter::Linear,
             mask: None,
+            corner_radius: 0.0,
         }
     }
 
@@ -197,6 +202,11 @@ impl SceneItem {
         self.mask = Some(mask);
         self
     }
+
+    pub fn corner_radius(mut self, radius: f32) -> Self {
+        self.corner_radius = radius.max(0.0);
+        self
+    }
 }
 
 /// A group of items sharing one opacity. See the module docs.
@@ -206,10 +216,27 @@ pub struct Layer {
     pub opacity: f32,
     /// Painted over the whole viewport under the items (inside the group).
     pub fill: Option<gdk::RGBA>,
+    /// Applied to the whole layer (fill and items), e.g. a 3D face. One
+    /// transform for the group renders more reliably than a 3D transform
+    /// on each clipped item.
+    pub transform: Option<gsk::Transform>,
+    /// Gaussian blur radius (logical pixels) of the whole layer, e.g. for
+    /// things out of focus; `0` = sharp.
+    pub blur: f32,
     pub items: Vec<SceneItem>,
 }
 
 impl Layer {
+    pub fn set_transform(&mut self, transform: gsk::Transform) -> &mut Self {
+        self.transform = Some(transform);
+        self
+    }
+
+    pub fn set_blur(&mut self, radius: f32) -> &mut Self {
+        self.blur = radius.max(0.0);
+        self
+    }
+
     pub fn push(&mut self, item: SceneItem) -> &mut Self {
         self.items.push(item);
         self
@@ -253,10 +280,14 @@ impl Scene {
         let mut layer = self.spare.pop().unwrap_or(Layer {
             opacity: 1.0,
             fill: None,
+            transform: None,
+            blur: 0.0,
             items: Vec::new(),
         });
         layer.opacity = opacity.clamp(0.0, 1.0);
         layer.fill = fill;
+        layer.transform = None;
+        layer.blur = 0.0;
         self.layers.push(layer);
         self.layers.last_mut().expect("just pushed")
     }
@@ -303,10 +334,15 @@ mod tests {
             .push_layer(0.5, None)
             .push(SceneItem::color(red, Rect::from_size(1.0, 1.0)));
         scene.push_item(SceneItem::color(red, Rect::from_size(2.0, 2.0)).opacity(3.0));
+        scene.layers[1].set_blur(-1.0);
+        assert_eq!(scene.layers[1].blur, 0.0);
+        scene.layers[1].set_blur(4.0);
         assert_eq!(scene.item_count(), 2);
         assert_eq!(scene.layers[1].items[0].opacity, 1.0);
         scene.clear();
         assert!(scene.is_empty());
+        // The blurred layer is reused first and does not keep its blur.
+        assert_eq!(scene.push_layer(1.0, None).blur, 0.0);
         let layer = scene.push_layer(2.0, Some(gdk::RGBA::BLACK));
         assert_eq!(layer.opacity, 1.0);
         assert!(layer.items.is_empty());

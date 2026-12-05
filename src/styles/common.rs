@@ -53,6 +53,18 @@ impl PhotoQueue {
         self.photos.pop_front()
     }
 
+    pub fn iter(&self) -> impl Iterator<Item = &Photo> {
+        self.photos.iter()
+    }
+
+    /// The photo with the most pixels (the sharpest for a large box).
+    pub fn pop_largest(&mut self) -> Option<Photo> {
+        let pixels = |p: &Photo| p.width() * p.height();
+        let index = (0..self.photos.len())
+            .max_by(|&a, &b| pixels(&self.photos[a]).total_cmp(&pixels(&self.photos[b])))?;
+        self.photos.remove(index)
+    }
+
     /// The first photo for which `shown` is false (so the same photo does
     /// not appear twice on screen when the source has enough photos), or
     /// the first one.
