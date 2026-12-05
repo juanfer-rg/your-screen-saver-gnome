@@ -19,16 +19,16 @@ Directory: `/mnt/XFiles/Projects/YourScreenSaver`. App ID: `io.github.juanfer_rg
 | 4. Preferences | ✅ Merged; window opened from `main` and Preview used from it (Sliding Panels with the Wallpapers folder). Still to try by hand: the multi-select "Add photos" dialog | `main` @ `618f494` (branch `etapa4-preferencias` @ `c656410`) |
 | 3. Advanced styles | ✅ Merged, then reworked style by style with the user (one child session per style) and merged again: Classic, Ken Burns, Photos (Windows), Floating, Photo Wall, Shifting Tiles, Vintage Prints, Sliding Panels, plus new **Tunnel**, **3D Cube** and **Masonry (Tablero)**; **Reflections removed** (old setting falls back to Classic). 167 tests, `make lint` clean | `main` (style chain merged from `claude/estilo-mosaico-8f112b` @ `3721a8f`) |
 | 5. Daemon + GNOME integration | ✅ Merged; hand-tested on GNOME 50 (idle start, video inhibit, on top with the helper, lock on exit, stop on GNOME lock, systemd user unit) | `main` (branch `claude/etapa5-demonio-a4d9ca` @ `adea5e4`) |
-| 6. Packaging (.deb/.rpm) | Waiting for all | — |
+| 6. Packaging (.deb/.rpm) | ✅ Done: `.deb` built in an ubuntu:24.04 container (glibc ≤ 2.35) installed on 26.04, service started at login, helper enabled on first app launch, `apt remove` left nothing behind; `.deb` install/remove also checked in an ubuntu:24.04 container and `.rpm` (built in a Fedora 42 container) in a fedora:42 container. Translations regenerated, GPL-3.0-or-later | branch `stage6-packaging` |
 
 Repository: `origin` = `github.com/juanfer-rg/your-screen-saver-gnome`; `main` was in sync with `origin/main` before this merge; push after it.
 
 **Test photos:** all manual tests and previews use `/mnt/XFiles/CloudFiles/Mega/Wallpapers` (1,880 photos, 4.3 GB, JPG/JPEG/PNG, no subfolders), set in the dev GSettings (`source-mode=folder`, `folder-path`). It is also the large-folder stress test: unlimited folder mode, fast first photo, no memory growth. The schema default stays `''` (= the user's Pictures folder) because the package is public.
 
-Next: Stage 6 (packaging .deb/.rpm, regenerate translations incl. the new styles, remove the `unused_dependencies` allow). Open items: confirm Photo Wall memory; Preview launched from prefs showed only on eDP-1, not HDMI-1; try the multi-select "Add photos" dialog by hand; check that prefs lists the new styles and not Reflections.
+Next: merge `stage6-packaging`, tag a release and attach the container-built packages. Open items: confirm Photo Wall memory; Preview launched from prefs showed only on eDP-1, not HDMI-1; try the multi-select "Add photos" dialog by hand; check that prefs lists the new styles and not Reflections.
 
 ## Architecture: Rust app plus a minimal helper extension
-- **Everything in Rust** (one `yourscreensaver` binary): idle daemon, photo loading and decoding, rendering and animation, preferences.
+- **Everything in Rust** (one `your-screen-saver` binary): idle daemon, photo loading and decoding, rendering and animation, preferences.
 - **JS helper extension (~100 lines)** `yourscreensaver-helper@juanfer-rg.github.io`: it only finds the screensaver window (by app_id) and puts it **on top of everything with focus** (`make_above()` + `Main.activateWindow`). Reason: on Wayland, Mutter blocks focus stealing, so a window opened by a daemon without user interaction ends up **below the active window**. The API surface is minimal, so the risk across GNOME 46–50 is low.
 - Without the extension the app runs in "best effort" mode, and the preferences warn that the helper is not active.
 
@@ -84,7 +84,7 @@ Stage 1 ──┬─> Stage 2 ──┬─> Stage 3 ──┐
 **Done when:** `cargo build`, `cargo test`, `cargo clippy -D warnings` and `glib-compile-schemas --strict data/` pass; the tests cover recursive or not, filters, the 100 cap in files mode and no cap in folder mode.
 
 ### Stage 2: Screensaver engine + base styles
-`src/loader.rs` (rayon + resize + EXIF + cache), `src/saver/{window,canvas,clock}.rs`, `src/styles/mod.rs` (`Style` trait + registry), the **Classic, Ken Burns and Photos (Windows 11)** styles, clock, exit on input, multi-monitor, `yourscreensaver preview [--style X]`.
+`src/loader.rs` (rayon + resize + EXIF + cache), `src/saver/{window,canvas,clock}.rs`, `src/styles/mod.rs` (`Style` trait + registry), the **Classic, Ken Burns and Photos (Windows 11)** styles, clock, exit on input, multi-monitor, `your-screen-saver preview [--style X]`.
 **Done when:** `cargo run -- preview` shows the configured photos full screen on every monitor, smoothly, with the clock, and exits on key/mouse input; with 0 photos it shows black + clock.
 
 ### Stage 3: Advanced styles (after 2)
@@ -108,7 +108,7 @@ Stage 1 ──┬─> Stage 2 ──┬─> Stage 3 ──┐
 2. Windows: one per monitor, `inhibit_system_shortcuts`, the extension raises and focuses them. Scanning the source starts and the style begins with the first photo (no photos: black + clock).
 3. Any input → fade out and close. If `require-password` is set and the grace period has passed → `org.gnome.ScreenSaver.Lock`.
 4. If GNOME locks or blanks the screen (`ActiveChanged=true`), the windows close and the textures are freed.
-5. Preview: `yourscreensaver preview` (button in the preferences) uses the selected style.
+5. Preview: `your-screen-saver preview` (button in the preferences) uses the selected style.
 
 ## GSettings
 `source-mode` (folder|files), `folder-path`, `recursive`, `files` (as, ≤100), `style`, `shuffle`, `speed` (slow|medium|fast), `idle-minutes` (1–60, 0 = never), `show-clock`, `clock-24h`, `require-password`, `password-grace-seconds`.
@@ -139,7 +139,6 @@ Stable Rust through rustup (Ubuntu 24.04's rustc is old), `libgtk-4-dev`, `libad
 - `image` is built with decoders only (jpeg, png, webp, gif, bmp, tiff, rayon); the default AVIF encoder (rav1e) is left out. HEIC/AVIF pass the extension filter but still need a decoder (Stage 2).
 - Folder shuffle is done in batches while scanning (16, then 256, flushed after 250 ms); the player should pick randomly among the photos received so far. Without shuffle, folder entries are sorted by name.
 - Files mode drops missing files, unsupported extensions and duplicates first, then caps at 100.
-- `[lints.cargo] unused_dependencies = "allow"` in Cargo.toml until every declared dependency is used (remove in Stage 6).
 - xgettext 0.23 has no Rust parser: `make pot` reads `.rs` files as C.
 - Schema defaults chosen: `recursive=true`, `shuffle=true`, `speed=medium`, `idle-minutes=5`, `show-clock=false`, `clock-24h=true`, `require-password=false`, `password-grace-seconds=5` (0–3600), `folder-path=''` (= the Pictures folder).
 
@@ -150,7 +149,7 @@ Stable Rust through rustup (Ubuntu 24.04's rustc is old), `libgtk-4-dev`, `libad
 - Lock: on `ExitReason::Dismissed`, if `require-password` and the screensaver ran ≥ `password-grace-seconds` → `org.gnome.ScreenSaver.Lock`. `ActiveChanged(true)` → `SaverHandle::stop()` (no second lock).
 - Autostart fallback `data/io.github.juanfer_rg.YourScreenSaver.Daemon.desktop`: `X-GNOME-Autostart-Phase=Applications` makes systemd-xdg-autostart-generator skip it and `X-GNOME-HiddenUnderSystemd=true` hides it from gnome-session under systemd, so it only runs in non-systemd GNOME sessions; the D-Bus name prevents duplicates anyway.
 - Helper extension: tracks windows whose gtk app id / wm_class is `APP_ID` and only acts while they are **full screen** (the preferences window shares the app id). Uses `display::window-created`, `ShellWM::map` (the app id is often unknown at creation on Wayland), `notify::focus-window/fullscreen/minimized/above`; raises in an idle callback. Shell APIs used are the window-menu ones (`make_above`, `stick`, `is_above`…), present in 46–50.
-- `src/shell_ext.rs` (for Stage 4): `ShellExtensions::session()/new(&conn)`, `helper_status()`, `enable_helper()`, `enable_user_extensions()`, `helper_changes()` (stream), `shell_version()`; `HelperStatus { state: Option<ExtensionState>, enabled, error, user_extensions_enabled }` with `is_active()`, `needs_relogin()`, `can_enable()`, `describe()`. CLI: `yourscreensaver helper [--enable]`.
+- `src/shell_ext.rs` (for Stage 4): `ShellExtensions::session()/new(&conn)`, `helper_status()`, `enable_helper()`, `enable_user_extensions()`, `helper_changes()` (stream), `shell_version()`; `HelperStatus { state: Option<ExtensionState>, enabled, error, user_extensions_enabled }` with `is_active()`, `needs_relogin()`, `can_enable()`, `describe()`. CLI: `your-screen-saver helper [--enable]`.
 - `make install-dev` symlinks `helper-extension/` from the checkout it runs in: run it again from `main` after merging.
 - GNOME Shell logs `Buggy client (io.github.juanfer_rg.YourScreenSaver) committed initial non-empty content without acknowledging configuration` when the windows open (Stage 2 window code; Mutter works around it, nothing visible).
 
@@ -161,3 +160,12 @@ Stable Rust through rustup (Ubuntu 24.04's rustc is old), `libgtk-4-dev`, `libad
 - `data/io.github.juanfer_rg.YourScreenSaver.desktop` (validated) and icons in `data/icons/hicolor/{scalable,symbolic}/apps/`. `po/POTFILES` lists the new files; `make pot` only extracts `.xml`/`.rs`, so the `.desktop` needs a `-L Desktop` pass in Stage 6. The `.po` files were not touched: the new strings show in English until Stage 6.
 - AT-SPI on GTK 4 exposes no actions for check buttons, combo rows or file-chooser selection, so those were tested with `ui_tests.rs` instead of from outside.
 
+
+## Implementation notes (Stage 6)
+- Packaging metadata in `Cargo.toml` (`[package.metadata.deb]`, `[package.metadata.generate-rpm]`); maintainer scripts in `packaging/deb/` (postinst/prerm/postrm) and `packaging/rpm/` (post/postun). They compile schemas, refresh the icon cache and `systemctl --global enable|disable` the user unit; disabling happens only on real removal, never on upgrade.
+- Dependencies are explicit (`auto-req = "no"` for the rpm, no `$auto` for the deb) because automatic ones list the build host's sonames and versions.
+- `make deb-container` / `make rpm-container` build inside ubuntu:24.04 / fedora:$(FEDORA) with their own `target/<distro>/` toolchain and build dirs. A host build on 26.04 needs glibc 2.43, so release packages must come from the containers.
+- `.desktop` files are translated at build time with `msgfmt --desktop` into `target/desktop/`; the autostart fallback goes to `/etc/xdg/autostart/` (conffile).
+- `make pot` now has a `-L Desktop` pass; `make po` drops obsolete entries. The Rust `\` line continuation in a gettext string made xgettext (C parser) keep the indentation in the msgid, so that string is now on one line.
+- The command is `your-screen-saver` and the app grid shows “Your Screen Saver”; the package is `your-screen-saver` too; the crate, service, gettext domain and app id keep the `yourscreensaver` / `YourScreenSaver` spelling.
+- Uninstalling does not stop a daemon that is already running; it exits at logout (documented in the README).

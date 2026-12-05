@@ -4,13 +4,16 @@ version = "0.1.0"
 edition = "2021"
 description = "macOS-style photo screensaver for GNOME"
 readme = "README.md"
+license = "GPL-3.0-or-later"
+authors = ["JuanFer"]
+repository = "https://github.com/juanfer-rg/your-screen-saver-gnome"
 
 [lib]
 name = "yourscreensaver"
 path = "src/lib.rs"
 
 [[bin]]
-name = "yourscreensaver"
+name = "your-screen-saver"
 path = "src/main.rs"
 
 [dependencies]
@@ -45,12 +48,69 @@ tempfile = "3.27.0"
 lto = "thin"
 codegen-units = 4
 
-[lints.cargo]
-# Some dependencies (adw, zbus, image…) are declared before the code that uses them.
-# Remove this once they are all in use.
-unused_dependencies = "allow"
-
 [profile.dev.package."*"]
 # Decoding and resizing photos with unoptimized dependencies takes seconds per
 # photo, which makes `make preview` useless. Our own crate stays debuggable.
 opt-level = 3
+
+# Packaging. `make deb` / `make rpm` build the release binary, the translated
+# .desktop files and the .mo files under target/ first; the paths below point there.
+[package.metadata.deb]
+name = "your-screen-saver"
+maintainer = "JuanFer <juanfer-rg@users.noreply.github.com>"
+copyright = "2026 YourScreenSaver contributors"
+license-file = ["LICENSE", "0"]
+section = "x11"
+priority = "optional"
+extended-description = """\
+YourScreenSaver turns your screens into a slideshow of your own photos after a few \
+minutes of inactivity, with macOS-style styles. It ships an idle daemon (systemd user \
+service) and a small GNOME Shell helper extension that keeps the screensaver on top."""
+depends = "libgtk-4-1 (>= 4.14), libadwaita-1-0 (>= 1.5), libglib2.0-0t64 | libglib2.0-0, libc6, gnome-shell (>= 46)"
+maintainer-scripts = "packaging/deb/"
+assets = [
+    ["target/release/your-screen-saver", "usr/bin/", "755"],
+    ["data/io.github.juanfer_rg.YourScreenSaver.gschema.xml", "usr/share/glib-2.0/schemas/", "644"],
+    ["target/desktop/io.github.juanfer_rg.YourScreenSaver.desktop", "usr/share/applications/", "644"],
+    ["target/desktop/io.github.juanfer_rg.YourScreenSaver.Daemon.desktop", "etc/xdg/autostart/", "644"],
+    ["data/yourscreensaver.service", "usr/lib/systemd/user/", "644"],
+    ["data/icons/hicolor/scalable/apps/io.github.juanfer_rg.YourScreenSaver.svg", "usr/share/icons/hicolor/scalable/apps/", "644"],
+    ["data/icons/hicolor/symbolic/apps/io.github.juanfer_rg.YourScreenSaver-symbolic.svg", "usr/share/icons/hicolor/symbolic/apps/", "644"],
+    ["target/locale/es/LC_MESSAGES/yourscreensaver.mo", "usr/share/locale/es/LC_MESSAGES/", "644"],
+    ["target/locale/en/LC_MESSAGES/yourscreensaver.mo", "usr/share/locale/en/LC_MESSAGES/", "644"],
+    ["helper-extension/metadata.json", "usr/share/gnome-shell/extensions/yourscreensaver-helper@juanfer-rg.github.io/", "644"],
+    ["helper-extension/extension.js", "usr/share/gnome-shell/extensions/yourscreensaver-helper@juanfer-rg.github.io/", "644"],
+    ["README.md", "usr/share/doc/your-screen-saver/", "644"],
+]
+conf-files = ["/etc/xdg/autostart/io.github.juanfer_rg.YourScreenSaver.Daemon.desktop"]
+
+[package.metadata.generate-rpm]
+name = "your-screen-saver"
+summary = "macOS-style photo screensaver for GNOME"
+license = "GPL-3.0-or-later"
+url = "https://github.com/juanfer-rg/your-screen-saver-gnome"
+post_install_script = "packaging/rpm/post.sh"
+post_uninstall_script = "packaging/rpm/postun.sh"
+# Explicit requires only: automatic ones would list the build host's sonames.
+auto-req = "no"
+assets = [
+    { source = "target/release/your-screen-saver", dest = "/usr/bin/your-screen-saver", mode = "755" },
+    { source = "data/io.github.juanfer_rg.YourScreenSaver.gschema.xml", dest = "/usr/share/glib-2.0/schemas/io.github.juanfer_rg.YourScreenSaver.gschema.xml", mode = "644" },
+    { source = "target/desktop/io.github.juanfer_rg.YourScreenSaver.desktop", dest = "/usr/share/applications/io.github.juanfer_rg.YourScreenSaver.desktop", mode = "644" },
+    { source = "target/desktop/io.github.juanfer_rg.YourScreenSaver.Daemon.desktop", dest = "/etc/xdg/autostart/io.github.juanfer_rg.YourScreenSaver.Daemon.desktop", mode = "644", config = true },
+    { source = "data/yourscreensaver.service", dest = "/usr/lib/systemd/user/yourscreensaver.service", mode = "644" },
+    { source = "data/icons/hicolor/scalable/apps/io.github.juanfer_rg.YourScreenSaver.svg", dest = "/usr/share/icons/hicolor/scalable/apps/io.github.juanfer_rg.YourScreenSaver.svg", mode = "644" },
+    { source = "data/icons/hicolor/symbolic/apps/io.github.juanfer_rg.YourScreenSaver-symbolic.svg", dest = "/usr/share/icons/hicolor/symbolic/apps/io.github.juanfer_rg.YourScreenSaver-symbolic.svg", mode = "644" },
+    { source = "target/locale/es/LC_MESSAGES/yourscreensaver.mo", dest = "/usr/share/locale/es/LC_MESSAGES/yourscreensaver.mo", mode = "644" },
+    { source = "target/locale/en/LC_MESSAGES/yourscreensaver.mo", dest = "/usr/share/locale/en/LC_MESSAGES/yourscreensaver.mo", mode = "644" },
+    { source = "helper-extension/metadata.json", dest = "/usr/share/gnome-shell/extensions/yourscreensaver-helper@juanfer-rg.github.io/metadata.json", mode = "644" },
+    { source = "helper-extension/extension.js", dest = "/usr/share/gnome-shell/extensions/yourscreensaver-helper@juanfer-rg.github.io/extension.js", mode = "644" },
+    { source = "LICENSE", dest = "/usr/share/licenses/your-screen-saver/LICENSE", mode = "644", doc = true },
+    { source = "README.md", dest = "/usr/share/doc/your-screen-saver/README.md", mode = "644", doc = true },
+]
+
+[package.metadata.generate-rpm.requires]
+gtk4 = ">= 4.14"
+libadwaita = ">= 1.5"
+gnome-shell = ">= 46"
+"/usr/bin/glib-compile-schemas" = "*"

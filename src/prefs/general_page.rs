@@ -144,8 +144,7 @@ fn idle_delay_warning(settings: &Settings) -> adw::ActionRow {
             row.set_visible(blanks_before_saver(delay, minutes));
             row.set_subtitle(
                 &gettext(
-                    "GNOME turns the screen off after {gnome} min, before the screensaver \
-                     starts after {saver} min. Raise “Screen Blank” in Power settings.",
+                    "GNOME turns the screen off after {gnome} min, before the screensaver starts after {saver} min. Raise “Screen Blank” in Power settings.",
                 )
                 .replace("{gnome}", &(delay / 60).max(1).to_string())
                 .replace("{saver}", &minutes.to_string()),

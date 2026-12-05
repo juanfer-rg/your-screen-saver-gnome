@@ -1,7 +1,7 @@
 //! The screensaver itself: one full-screen window per monitor showing the
 //! photos with the configured style, until the user touches something.
 //!
-//! Entry point: [`run`], reused by `yourscreensaver preview` and by the idle
+//! Entry point: [`run`], reused by `your-screen-saver preview` and by the idle
 //! daemon (Stage 5).
 
 pub mod canvas;

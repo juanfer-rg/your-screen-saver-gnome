@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-20 18:21-0500\n"
+"POT-Creation-Date: 2026-12-05 07:00-0500\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -16,6 +16,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=INTEGER; plural=EXPRESSION;\n"
 
 #: data/io.github.juanfer_rg.YourScreenSaver.gschema.xml:18
 msgid "Photo source"
@@ -36,6 +37,7 @@ msgid ""
 msgstr ""
 
 #: data/io.github.juanfer_rg.YourScreenSaver.gschema.xml:28
+#: src/prefs/source_page.rs:80
 msgid "Include subfolders"
 msgstr ""
 
@@ -46,6 +48,7 @@ msgid ""
 msgstr ""
 
 #: data/io.github.juanfer_rg.YourScreenSaver.gschema.xml:33
+#: src/prefs/source_page.rs:30
 msgid "Individual photos"
 msgstr ""
 
@@ -54,6 +57,7 @@ msgid "Absolute paths of hand-picked photos (at most 100)."
 msgstr ""
 
 #: data/io.github.juanfer_rg.YourScreenSaver.gschema.xml:40
+#: src/prefs/style_page.rs:15 src/prefs/style_page.rs:21
 msgid "Style"
 msgstr ""
 
@@ -63,6 +67,7 @@ msgid ""
 msgstr ""
 
 #: data/io.github.juanfer_rg.YourScreenSaver.gschema.xml:45
+#: src/prefs/style_page.rs:82
 msgid "Shuffle photos"
 msgstr ""
 
@@ -71,6 +76,7 @@ msgid "Show the photos in random order."
 msgstr ""
 
 #: data/io.github.juanfer_rg.YourScreenSaver.gschema.xml:50
+#: src/prefs/style_page.rs:90
 msgid "Speed"
 msgstr ""
 
@@ -87,6 +93,7 @@ msgid "Minutes of inactivity before the screensaver starts. 0 means never."
 msgstr ""
 
 #: data/io.github.juanfer_rg.YourScreenSaver.gschema.xml:63
+#: src/prefs/general_page.rs:56
 msgid "Show clock"
 msgstr ""
 
@@ -103,6 +110,7 @@ msgid "Use the 24-hour format for the clock."
 msgstr ""
 
 #: data/io.github.juanfer_rg.YourScreenSaver.gschema.xml:73
+#: src/prefs/general_page.rs:82
 msgid "Require password"
 msgstr ""
 
@@ -118,20 +126,329 @@ msgstr ""
 msgid "Seconds the screensaver may run before dismissing it locks the session."
 msgstr ""
 
-#: src/main.rs:48
-msgid "The idle daemon is not implemented yet."
+#: data/io.github.juanfer_rg.YourScreenSaver.gschema.xml:86
+msgid "Helper extension enabled once"
 msgstr ""
 
-#: src/main.rs:56
-msgid "The screensaver preview is not implemented yet."
+#: data/io.github.juanfer_rg.YourScreenSaver.gschema.xml:87
+msgid ""
+"Set after the preferences enable the helper GNOME Shell extension on their "
+"first run, so they do not enable it again if the user turns it off."
 msgstr ""
 
-#: src/main.rs:63
-msgid "The preferences window is not implemented yet."
-msgstr ""
-
-#. Translators: date under the screensaver clock, in GLib strftime format
-#. (g_date_time_format), e.g. "Friday, November 20".
+#. Translators: date under the screensaver clock, in GLib strftime
+#. format (g_date_time_format), e.g. "Friday, November 20".
 #: src/saver/clock.rs:98
 msgid "%A, %B %-d"
+msgstr ""
+
+#: src/prefs/logic.rs:77
+msgid "Classic"
+msgstr ""
+
+#: src/prefs/logic.rs:78
+msgid "Photos crossfade slowly one after another, sometimes as a collage"
+msgstr ""
+
+#: src/prefs/logic.rs:81
+msgid "Ken Burns"
+msgstr ""
+
+#: src/prefs/logic.rs:82
+msgid "Full-screen photos with a slow zoom and pan"
+msgstr ""
+
+#: src/prefs/logic.rs:85
+msgid "Photos (Windows 11)"
+msgstr ""
+
+#: src/prefs/logic.rs:86
+msgid "Moving photos and collages with fades, wipes and pushes"
+msgstr ""
+
+#: src/prefs/logic.rs:89
+msgid "Floating"
+msgstr ""
+
+#: src/prefs/logic.rs:90
+msgid ""
+"Photos drift across the screen at different depths, changing direction now "
+"and then"
+msgstr ""
+
+#: src/prefs/logic.rs:93
+msgid "Tunnel"
+msgstr ""
+
+#: src/prefs/logic.rs:94
+msgid "Photos fly towards you through a winding tunnel of stars"
+msgstr ""
+
+#: src/prefs/logic.rs:97
+msgid "Cube"
+msgstr ""
+
+#: src/prefs/logic.rs:98
+msgid "A 3D cube turns in every direction to show new photos"
+msgstr ""
+
+#: src/prefs/logic.rs:101
+msgid "Board"
+msgstr ""
+
+#: src/prefs/logic.rs:102
+msgid "Columns of photos scrolling up, some growing across several columns"
+msgstr ""
+
+#: src/prefs/logic.rs:105
+msgid "Photo Wall"
+msgstr ""
+
+#: src/prefs/logic.rs:106
+msgid "An endless wall of small tilted photos drifting by"
+msgstr ""
+
+#: src/prefs/logic.rs:109
+msgid "Shifting Tiles"
+msgstr ""
+
+#: src/prefs/logic.rs:110
+msgid ""
+"A mosaic of photos that change one by one, rearranged now and then by a wave"
+msgstr ""
+
+#: src/prefs/logic.rs:113
+msgid "Vintage Prints"
+msgstr ""
+
+#: src/prefs/logic.rs:114
+msgid "Instant-camera prints pile up on a table"
+msgstr ""
+
+#: src/prefs/logic.rs:117
+msgid "Sliding Panels"
+msgstr ""
+
+#: src/prefs/logic.rs:118
+msgid "Two or three panels whose photos slide in and out"
+msgstr ""
+
+#: src/prefs/mod.rs:39 data/io.github.juanfer_rg.YourScreenSaver.desktop:3
+msgid "Your Screen Saver"
+msgstr ""
+
+#: src/prefs/source_page.rs:20
+msgid "Source"
+msgstr ""
+
+#: src/prefs/source_page.rs:27
+msgid "Show photos from"
+msgstr ""
+
+#: src/prefs/source_page.rs:29
+msgid "A folder"
+msgstr ""
+
+#: src/prefs/source_page.rs:61 src/prefs/source_page.rs:68
+msgid "Folder"
+msgstr ""
+
+#: src/prefs/source_page.rs:63
+msgid "Every photo in the folder is shown; there is no limit."
+msgstr ""
+
+#: src/prefs/source_page.rs:72
+msgid "Choose…"
+msgstr ""
+
+#: src/prefs/source_page.rs:89
+msgid "Photos found"
+msgstr ""
+
+#: src/prefs/source_page.rs:106
+msgid "Choose a photo folder"
+msgstr ""
+
+#: src/prefs/source_page.rs:218
+msgid "{} photo"
+msgid_plural "{} photos"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/prefs/source_page.rs:220
+msgid "Searching… {}"
+msgstr ""
+
+#: src/prefs/source_page.rs:248 src/prefs/source_page.rs:376
+msgid "Photos"
+msgstr ""
+
+#: src/prefs/source_page.rs:253 src/prefs/source_page.rs:388
+msgid "Add photos"
+msgstr ""
+
+#: src/prefs/source_page.rs:258
+msgid "Remove all"
+msgstr ""
+
+#: src/prefs/source_page.rs:271
+msgid "No photos yet"
+msgstr ""
+
+#: src/prefs/source_page.rs:272
+msgid "Use the + button to add up to 100 photos."
+msgstr ""
+
+#: src/prefs/source_page.rs:348
+msgid "Not found"
+msgstr ""
+
+#: src/prefs/source_page.rs:354
+msgid "Remove"
+msgstr ""
+
+#: src/prefs/source_page.rs:416
+msgid "The limit is 100 photos: {} photo was not added."
+msgid_plural "The limit is 100 photos: {} photos were not added."
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/prefs/source_page.rs:423
+msgid "Those photos are already in the list."
+msgstr ""
+
+#: src/prefs/style_page.rs:24
+msgid "Preview"
+msgstr ""
+
+#: src/prefs/style_page.rs:26
+msgid "Show the screensaver now; move the mouse or press a key to stop it"
+msgstr ""
+
+#: src/prefs/style_page.rs:92
+msgid "Slow"
+msgstr ""
+
+#: src/prefs/style_page.rs:93
+msgid "Medium"
+msgstr ""
+
+#: src/prefs/style_page.rs:94
+msgid "Fast"
+msgstr ""
+
+#: src/prefs/style_page.rs:109
+msgid "The preview could not be started."
+msgstr ""
+
+#: src/prefs/general_page.rs:20
+msgid "General"
+msgstr ""
+
+#: src/prefs/general_page.rs:26
+msgid "Start"
+msgstr ""
+
+#: src/prefs/general_page.rs:29
+msgid "Start after (minutes)"
+msgstr ""
+
+#: src/prefs/general_page.rs:31
+msgid "Minutes without using the computer; 0 means never"
+msgstr ""
+
+#: src/prefs/general_page.rs:37
+msgid "Never"
+msgstr ""
+
+#: src/prefs/general_page.rs:53
+msgid "Clock"
+msgstr ""
+
+#: src/prefs/general_page.rs:63
+msgid "24-hour format"
+msgstr ""
+
+#: src/prefs/general_page.rs:79
+msgid "Security"
+msgstr ""
+
+#: src/prefs/general_page.rs:84
+msgid "Lock the session when the screensaver is dismissed"
+msgstr ""
+
+#: src/prefs/general_page.rs:92
+msgid "Grace period (seconds)"
+msgstr ""
+
+#: src/prefs/general_page.rs:93
+msgid "Dismissing it sooner than this does not lock"
+msgstr ""
+
+#: src/prefs/general_page.rs:115
+msgid "The screen turns off first"
+msgstr ""
+
+#: src/prefs/general_page.rs:121
+msgid "Power Settings"
+msgstr ""
+
+#: src/prefs/general_page.rs:147
+msgid ""
+"GNOME turns the screen off after {gnome} min, before the screensaver starts "
+"after {saver} min. Raise “Screen Blank” in Power settings."
+msgstr ""
+
+#: src/prefs/general_page.rs:172
+msgid "GNOME Shell"
+msgstr ""
+
+#: src/prefs/general_page.rs:176
+msgid "Helper extension"
+msgstr ""
+
+#: src/prefs/general_page.rs:181
+msgid "Enable"
+msgstr ""
+
+#: src/prefs/general_page.rs:204
+msgid "Active: the screensaver shows above every window."
+msgstr ""
+
+#: src/prefs/general_page.rs:209
+msgid ""
+"Log out and back in so GNOME loads it; until then the screensaver may open "
+"behind other windows."
+msgstr ""
+
+#: src/prefs/general_page.rs:214
+msgid ""
+"GNOME extensions are switched off; the screensaver may open behind other "
+"windows."
+msgstr ""
+
+#: src/prefs/general_page.rs:219
+msgid "It failed to start; the screensaver may open behind other windows."
+msgstr ""
+
+#: src/prefs/general_page.rs:224
+msgid "Not enabled; the screensaver may open behind other windows."
+msgstr ""
+
+#: src/prefs/general_page.rs:292
+msgid "The extension could not be enabled."
+msgstr ""
+
+#: data/io.github.juanfer_rg.YourScreenSaver.desktop:4
+msgid "Screensaver"
+msgstr ""
+
+#: data/io.github.juanfer_rg.YourScreenSaver.desktop:5
+msgid "Photo screensaver for GNOME"
+msgstr ""
+
+#: data/io.github.juanfer_rg.YourScreenSaver.desktop:10
+msgid ""
+"yourscreensaver;screensaver;screen "
+"saver;photos;slideshow;salvapantallas;fotos;"
 msgstr ""

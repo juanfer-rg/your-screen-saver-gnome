@@ -84,7 +84,7 @@ impl MonitorWindow {
         // size, e.g. the work area of a monitor with a dock).
         let window = gtk::Window::builder()
             .application(setup.app)
-            .title("YourScreenSaver")
+            .title("Your Screen Saver")
             .decorated(false)
             .default_width(geometry.width())
             .default_height(geometry.height())

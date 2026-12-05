@@ -1,0 +1,21 @@
+#!/bin/sh
+# Post-removal script for the YourScreenSaver .deb: drops the compiled schema
+# and icon cache entries of the removed files.
+set -e
+
+case "$1" in
+    remove|purge)
+        # Safety net in case prerm could not disable the unit: remove the
+        # symlink `systemctl --global enable` created.
+        rm -f /etc/systemd/user/graphical-session.target.wants/yourscreensaver.service
+        if command -v glib-compile-schemas >/dev/null 2>&1; then
+            glib-compile-schemas /usr/share/glib-2.0/schemas || true
+        fi
+        if command -v gtk-update-icon-cache >/dev/null 2>&1; then
+            gtk-update-icon-cache -q -t -f /usr/share/icons/hicolor || true
+        fi
+        ;;
+esac
+
+#DEBHELPER#
+exit 0

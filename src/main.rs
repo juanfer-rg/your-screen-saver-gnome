@@ -10,7 +10,7 @@ use yourscreensaver::{daemon, i18n, prefs, saver, APP_ID};
 
 /// macOS-style photo screensaver for GNOME.
 #[derive(Debug, Parser)]
-#[command(name = "yourscreensaver", version, about)]
+#[command(name = "your-screen-saver", version, about)]
 struct Cli {
     #[command(subcommand)]
     command: Option<Command>,
@@ -60,7 +60,7 @@ fn main() -> ExitCode {
     }
 }
 
-/// `yourscreensaver helper [--enable]`: prints the helper extension's
+/// `your-screen-saver helper [--enable]`: prints the helper extension's
 /// state (and enables it). Exits with failure if it is not active.
 fn helper(enable: bool) -> ExitCode {
     let result = zbus::block_on(async {
@@ -87,7 +87,7 @@ fn helper(enable: bool) -> ExitCode {
     }
 }
 
-/// `yourscreensaver preview [--style ID]`: shows the screensaver with the
+/// `your-screen-saver preview [--style ID]`: shows the screensaver with the
 /// current settings (or the given style) and exits when it is dismissed.
 fn preview(settings: &Settings, style: Option<String>) -> ExitCode {
     let mut config = saver::SaverConfig::from_settings(settings);

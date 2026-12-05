@@ -1,0 +1,21 @@
+#!/bin/sh
+# Post-install script for the YourScreenSaver .deb. Idempotent: it runs on
+# every install and upgrade.
+set -e
+
+if [ "$1" = "configure" ]; then
+    if command -v glib-compile-schemas >/dev/null 2>&1; then
+        glib-compile-schemas /usr/share/glib-2.0/schemas || true
+    fi
+    if command -v gtk-update-icon-cache >/dev/null 2>&1; then
+        gtk-update-icon-cache -q -t -f /usr/share/icons/hicolor || true
+    fi
+    # Start the idle daemon in every user's graphical session from the next
+    # login on. `enable` only creates a symlink, so running it again is harmless.
+    if command -v systemctl >/dev/null 2>&1; then
+        systemctl --global enable yourscreensaver.service >/dev/null 2>&1 || true
+    fi
+fi
+
+#DEBHELPER#
+exit 0

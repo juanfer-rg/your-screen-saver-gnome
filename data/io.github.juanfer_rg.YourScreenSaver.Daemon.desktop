@@ -7,10 +7,10 @@
 # D-Bus name io.github.juanfer_rg.YourScreenSaver.Daemon taken and exits.
 [Desktop Entry]
 Type=Application
-Name=YourScreenSaver daemon
+Name=Your Screen Saver daemon
 Comment=Starts the photo screensaver after a period of inactivity
-Exec=yourscreensaver daemon
-TryExec=yourscreensaver
+Exec=your-screen-saver daemon
+TryExec=your-screen-saver
 Icon=io.github.juanfer_rg.YourScreenSaver
 NoDisplay=true
 OnlyShowIn=GNOME;
