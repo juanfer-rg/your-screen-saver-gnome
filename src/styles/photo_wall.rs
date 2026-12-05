@@ -835,7 +835,11 @@ impl PhotoWall {
         let scale = f64::from(view.scale);
         let visible = (half.0 / scale, half.1 / scale);
         let target = (f64::from(view.target.0), f64::from(view.target.1));
+        // One rotation for the whole wall: GSK renders every rotated node
+        // through its own offscreen, so rotating each cell cost one
+        // offscreen pass per visible photo.
         let layer = scene.push_layer(1.0, None);
+        layer.set_transform(transform);
         let (cw, ch) = (f64::from(self.grid.cell_w), f64::from(self.grid.cell_h));
         for (key, cell) in &self.cells {
             // Relative to the origin, so f32 stays precise after hours.
@@ -866,18 +870,13 @@ impl PhotoWall {
                 .as_ref()
                 .map_or(0.0, |_| fade_in(now, cell.shown, FADE_IN));
             if opacity < 1.0 {
-                layer.push(
-                    SceneItem::color(PLACEHOLDER, rect)
-                        .transform(transform.clone())
-                        .opacity(wave),
-                );
+                layer.push(SceneItem::color(PLACEHOLDER, rect).opacity(wave));
             }
             if let Some(photo) = &cell.photo {
                 let fitted = fit_rect(photo.width(), photo.height(), rect, Fit::Cover);
                 layer.push(
                     SceneItem::texture(&photo.texture, fitted)
                         .clip(rect)
-                        .transform(transform.clone())
                         .opacity(opacity * wave)
                         .filter(gsk::ScalingFilter::Trilinear),
                 );

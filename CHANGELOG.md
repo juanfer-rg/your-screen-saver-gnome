@@ -15,7 +15,18 @@
   regenerated from the sources and `make lint` now rejects fuzzy
   translations.
 
+### Changed
+- Rendering is lighter: Tunnel's glow is a pre-made texture instead of a
+  huge blurred shadow re-blurred every frame (GPU ≈ 38 → 35 %); textures use
+  mipmaps (trilinear filtering) only when drawn at less than half their
+  size; Photo Wall rotates the wall once instead of every photo; large
+  photos are shrunk with super-sampling before the Lanczos pass (decoding
+  CPU in Photo Wall ≈ 68 → 51 %).
+
 ### Added
+- `make perf-check`: GPU %, rendering and decoding CPU % and fps per style;
+  frame statistics (style and snapshot time, items, shadows) in the debug
+  log (`RUST_LOG=yourscreensaver::saver::player=debug`).
 - `make mem-check`: opens and closes the screensaver several times per
   style and logs the memory after each close (hidden `preview --cycles N
   --seconds S` options).

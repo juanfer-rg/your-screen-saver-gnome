@@ -49,7 +49,7 @@ use gtk::prelude::*;
 
 pub use crate::saver::easing::Easing;
 pub use crate::saver::geometry::{Fit, Rect};
-pub use crate::saver::scene::{FadeMask, Scene, SceneItem, Shadow, Viewport};
+pub use crate::saver::scene::{FadeMask, Glow, Scene, SceneItem, Shadow, Viewport};
 
 mod classic;
 mod common;

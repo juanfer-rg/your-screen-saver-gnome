@@ -17,7 +17,7 @@ use gtk::gdk;
 use rand::RngExt;
 
 use super::common::{jitter, size_by_long_side, PhotoQueue};
-use super::{Fit, Photo, PhotoSpec, Scene, SceneItem, Shadow, Style, StyleContext, Viewport};
+use super::{Fit, Glow, Photo, PhotoSpec, Scene, SceneItem, Shadow, Style, StyleContext, Viewport};
 use crate::saver::easing::{progress, Easing};
 use crate::saver::geometry::Rect;
 use crate::saver::scene::transform_around;
@@ -351,15 +351,16 @@ impl Tunnel {
         let (vx, vy) = (cx + look.0, cy + look.1);
         // A soft glow around the vanishing point.
         let glow = vp.height * 0.45;
-        scene.push_item(
-            SceneItem::color(BACKGROUND, Rect::new(vx - 1.0, vy - 1.0, 2.0, 2.0)).shadow(Shadow {
+        // A gradient, not a blurred shadow: it moves with the camera, and a
+        // shadow this large was blurred again on every frame.
+        scene.push_item(SceneItem::glow(
+            Glow {
                 color: GLOW,
-                dx: 0.0,
-                dy: 0.0,
                 blur: glow,
                 spread: glow * 0.35,
-            }),
-        );
+            },
+            Rect::new(vx - 1.0, vy - 1.0, 2.0, 2.0),
+        ));
         let spin = (SPIN * t) as f32;
         self.draw_stars(now, look, spin, scene);
         let mut order: Vec<(f64, &Shot)> = self

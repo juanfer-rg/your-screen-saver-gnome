@@ -52,15 +52,37 @@ struct FrameStats {
     last: Option<i64>,
     frames: u32,
     longest: i64,
+    /// Sums over the window: style `advance` and canvas `snapshot` (µs),
+    /// items, shadows and blurred layers drawn.
+    advance_us: u64,
+    snapshot_us: u64,
+    items: u64,
+    shadows: u64,
+    blurs: u64,
+}
+
+/// What one frame cost, for [`FrameStats`].
+#[derive(Debug, Default, Clone, Copy)]
+struct FrameCost {
+    advance_us: u64,
+    snapshot_us: u64,
+    items: u64,
+    shadows: u64,
+    blurs: u64,
 }
 
 impl FrameStats {
     const WINDOW_US: i64 = 5_000_000;
 
-    fn frame(&mut self, time: i64, monitor: Option<&str>) {
+    fn frame(&mut self, time: i64, monitor: Option<&str>, cost: FrameCost) {
         if !log::log_enabled!(log::Level::Debug) {
             return;
         }
+        self.advance_us += cost.advance_us;
+        self.snapshot_us += cost.snapshot_us;
+        self.items += cost.items;
+        self.shadows += cost.shadows;
+        self.blurs += cost.blurs;
         if let Some(last) = self.last {
             self.longest = self.longest.max(time - last);
         }
@@ -69,10 +91,17 @@ impl FrameStats {
         let start = *self.window_start.get_or_insert(time);
         if time - start >= Self::WINDOW_US {
             let fps = f64::from(self.frames) * 1e6 / (time - start) as f64;
+            let n = u64::from(self.frames.max(1));
             log::debug!(
-                "{}: {fps:.1} fps, longest frame {:.1} ms",
+                "{}: {fps:.1} fps, longest frame {:.1} ms; per frame: style {:.2} ms, \
+                 snapshot {:.2} ms, {} items, {} shadows, {} blurred layers",
                 monitor.unwrap_or("?"),
-                self.longest as f64 / 1000.0
+                self.longest as f64 / 1000.0,
+                self.advance_us as f64 / n as f64 / 1000.0,
+                self.snapshot_us as f64 / n as f64 / 1000.0,
+                self.items / n,
+                self.shadows / n,
+                self.blurs / n,
             );
             *self = Self {
                 last: Some(time),
@@ -180,8 +209,11 @@ impl Player {
     /// Runs one frame; `frame_time` is the frame clock time in µs.
     pub fn tick(&mut self, frame_time: i64) {
         let epoch = *self.epoch.get_or_insert(frame_time);
-        self.stats
-            .frame(frame_time, self.monitor.connector().as_deref());
+        let measure = log::log_enabled!(log::Level::Debug);
+        let mut cost = FrameCost {
+            snapshot_us: self.canvas.snapshot_us(),
+            ..FrameCost::default()
+        };
         let now = (frame_time - epoch) as f64 / 1e6;
 
         self.update_viewport();
@@ -189,9 +221,21 @@ impl Player {
         self.request(now);
 
         {
+            let started = measure.then(std::time::Instant::now);
             let mut scene = self.canvas.scene_mut();
             self.runner.advance(now, &mut scene);
+            if let Some(started) = started {
+                cost.advance_us = started.elapsed().as_micros() as u64;
+                for layer in &scene.layers {
+                    cost.items += layer.items.len() as u64;
+                    cost.shadows +=
+                        layer.items.iter().filter(|i| i.shadow.is_some()).count() as u64;
+                    cost.blurs += u64::from(layer.blur > 0.0);
+                }
+            }
         }
+        self.stats
+            .frame(frame_time, self.monitor.connector().as_deref(), cost);
         self.opacity = self.fade.value(now);
         self.canvas.set_master_opacity(self.opacity);
         self.canvas.update_clock();

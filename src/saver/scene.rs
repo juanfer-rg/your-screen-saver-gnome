@@ -72,6 +72,18 @@ pub enum Content {
     Texture(gdk::Texture),
     /// A solid colour (frames, borders, placeholders…).
     Color(gdk::RGBA),
+    /// A soft round glow centred on the item's rect (see [`Glow`]).
+    Glow(Glow),
+}
+
+/// A round glow that looks like the blurred shadow of a point: solid up to
+/// `spread` from the centre, then fading like a Gaussian blur of radius
+/// `blur`. Drawn as a gradient, so it stays cheap when it moves.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Glow {
+    pub color: gdk::RGBA,
+    pub blur: f32,
+    pub spread: f32,
 }
 
 /// A drop shadow painted under an item (outset box shadow of its rect).
@@ -157,6 +169,11 @@ impl SceneItem {
 
     pub fn color(color: gdk::RGBA, rect: Rect) -> Self {
         Self::new(Content::Color(color), rect)
+    }
+
+    /// A [`Glow`] centred on `rect`'s centre (it reaches beyond `rect`).
+    pub fn glow(glow: Glow, rect: Rect) -> Self {
+        Self::new(Content::Glow(glow), rect)
     }
 
     fn new(content: Content, rect: Rect) -> Self {

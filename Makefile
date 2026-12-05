@@ -17,7 +17,7 @@ UNIT        := yourscreensaver.service
 DEV_ENV     := GSETTINGS_SCHEMA_DIR=$(CURDIR)/data YOURSCREENSAVER_LOCALEDIR=$(LOCALE_DIR)
 
 .PHONY: build run preview daemon test lint ext-lint fmt schemas install-dev uninstall-dev ext-enable ext-disable \
-	mem-check logs pot po check-po mo desktop release deb rpm deb-container rpm-container clean
+	mem-check perf-check logs pot po check-po mo desktop release deb rpm deb-container rpm-container clean
 
 build:
 	cargo build
@@ -54,6 +54,13 @@ mem-check: schemas
 	@for style in $(MEM_STYLES); do echo "== $$style"; \
 		$(DEV_ENV) ./target/release/your-screen-saver preview --style $$style \
 			--cycles $(CYCLES) --seconds $(SECONDS) 2>&1 | grep -E 'baseline|after cycle'; done
+
+## Rendering cost per style: GPU busy % (AMD sysfs), CPU % of the main
+## (rendering) thread and of the decoding threads, and fps. Full screen, each
+## style closes by itself; pick styles with `make perf-check STYLE="tunnel cube"`.
+perf-check: schemas
+	cargo build --release
+	$(DEV_ENV) scripts/perf-check.sh $(STYLE)
 
 ## Optional: ESLint over the helper extension (helper-extension/eslint.config.js).
 ## Uses $(ESLINT) if set, otherwise `npx eslint@9` (downloads it once).

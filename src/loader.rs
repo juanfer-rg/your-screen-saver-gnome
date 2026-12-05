@@ -169,7 +169,7 @@ pub fn decode_bytes(data: &[u8], width: u32, height: u32, fit: Fit) -> Result<De
             .map_err(|err| anyhow!("bad image buffer: {err}"))?;
         let mut dst = fir::images::Image::new(plan.out_width, plan.out_height, pixel_type);
         let options = fir::ResizeOptions::new()
-            .resize_alg(fir::ResizeAlg::Convolution(fir::FilterType::Lanczos3))
+            .resize_alg(resize_alg(plan.crop_width, plan.out_width))
             .crop(plan.crop_x, plan.crop_y, plan.crop_width, plan.crop_height);
         fir::Resizer::new()
             .resize(&src, &mut dst, &options)
@@ -205,6 +205,19 @@ pub fn decode_bytes(data: &[u8], width: u32, height: u32, fit: Fit) -> Result<De
         has_alpha,
         data,
     })
+}
+
+/// Lanczos3 for every resize, but a big reduction (a 24 MP photo into a
+/// wall thumbnail) first averages blocks of pixels (super-sampling): the
+/// convolution then runs on a few source pixels per output pixel instead of
+/// dozens, several times faster, with no visible difference.
+fn resize_alg(src_width: f64, out_width: u32) -> fir::ResizeAlg {
+    let filter = fir::FilterType::Lanczos3;
+    if src_width >= f64::from(out_width) * 4.0 {
+        fir::ResizeAlg::SuperSampling(filter, 2)
+    } else {
+        fir::ResizeAlg::Convolution(filter)
+    }
 }
 
 /// Tightly packed RGB as RGBX (opaque).
