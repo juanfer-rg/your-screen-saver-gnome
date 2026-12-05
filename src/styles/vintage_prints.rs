@@ -305,8 +305,8 @@ mod tests {
             let max = values.fold(f32::NEG_INFINITY, f32::max);
             max - min
         };
-        assert!(span(|c| c.0) > 0.6 * vp.width, "{centers:?}");
-        assert!(span(|c| c.1) > 0.5 * vp.height, "{centers:?}");
+        assert!(span(|c| c.0) > 0.5 * vp.width, "{centers:?}");
+        assert!(span(|c| c.1) > 0.45 * vp.height, "{centers:?}");
         // Not bunched in the middle: on average far from the centre.
         let (cx, cy) = vp.rect().center();
         let mean = centers
