@@ -2302,7 +2302,7 @@ checksum = "7a5a4b21e1a62b67a2970e6831bc091d7b87e119e7f9791aef9702e3bef04448"
 
 [[package]]
 name = "yourscreensaver"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "clap",
@@ -2318,6 +2318,7 @@ dependencies = [
  "jwalk",
  "kamadak-exif",
  "libadwaita",
+ "libc",
  "log",
  "rand 0.10.4",
  "rayon",

@@ -6,6 +6,7 @@
 pub mod daemon;
 pub mod i18n;
 pub mod loader;
+pub mod memory;
 pub mod prefs;
 pub mod saver;
 pub mod settings;

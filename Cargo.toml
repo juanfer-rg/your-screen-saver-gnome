@@ -1,6 +1,6 @@
 [package]
 name = "yourscreensaver"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2021"
 description = "macOS-style photo screensaver for GNOME"
 readme = "README.md"
@@ -39,6 +39,8 @@ rand = "0.10.4"
 clap = { version = "4.6.9", features = ["derive"] }
 anyhow = "1.0.104"
 log = "0.4.35"
+# malloc_trim: give the decoding buffers back to the system after the screensaver closes.
+libc = "0.2"
 env_logger = "0.11.12"
 
 [dev-dependencies]

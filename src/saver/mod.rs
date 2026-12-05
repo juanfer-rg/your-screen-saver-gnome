@@ -32,6 +32,8 @@ use window::{InputHandler, MonitorWindow, WindowSetup};
 pub const FADE_OUT: f64 = 0.4;
 /// How often the playlist takes new paths from the folder scanner.
 const PUMP_INTERVAL: Duration = Duration::from_millis(100);
+/// Delay between closing the windows and trimming the heap.
+const TRIM_DELAY: Duration = Duration::from_secs(1);
 
 /// What the screensaver shows, read once when it starts.
 #[derive(Debug, Clone, PartialEq)]
@@ -339,6 +341,12 @@ impl State {
         }
         self.hold.take();
         log::info!("screensaver closed ({reason:?})");
+        // GTK finalizes the destroyed windows (and their last textures) a
+        // little later; then give the freed photo buffers back to the system.
+        glib::timeout_add_local_once(TRIM_DELAY, || {
+            crate::memory::trim();
+            log::debug!("memory after closing: {}", crate::memory::describe());
+        });
         self.keep_alive.take();
     }
 }
