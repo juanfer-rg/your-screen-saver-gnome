@@ -11,21 +11,21 @@ Requirements:
 
 Directory: `/mnt/XFiles/Projects/YourScreenSaver`. App ID: `io.github.juanfer_rg.YourScreenSaver`.
 
-## Status (2026-11-26)
+## Status (2026-12-05)
 | Stage | State | Where |
 |---|---|---|
 | 1. Project base | ✅ Done and verified (19 tests, `make lint` clean) | `main` @ `b070a5d`; follow-up `5225b07` (English README + plan) |
 | 2. Engine + base styles | ✅ Done and merged (68 tests, `make lint` clean; Classic, Ken Burns and Photos (Windows) compose several photos per slide; previewed on both monitors with the Wallpapers folder) | `main` @ `d239f5c` (branch `claude/zealous-williams-69783b` @ `88abb8b`) |
 | 4. Preferences | ✅ Merged; window opened from `main` and Preview used from it (Sliding Panels with the Wallpapers folder). Still to try by hand: the multi-select "Add photos" dialog | `main` @ `618f494` (branch `etapa4-preferencias` @ `c656410`) |
-| 3. Advanced styles | ✅ Merged (6 styles + frame/opacity tweaks); Photo Wall memory check still to confirm | `main` (branch `claude/etapa3-estilos-7ef51a` @ `1631d1c`) |
+| 3. Advanced styles | ✅ Merged, then reworked style by style with the user (one child session per style) and merged again: Classic, Ken Burns, Photos (Windows), Floating, Photo Wall, Shifting Tiles, Vintage Prints, Sliding Panels, plus new **Tunnel**, **3D Cube** and **Masonry (Tablero)**; **Reflections removed** (old setting falls back to Classic). 167 tests, `make lint` clean | `main` (style chain merged from `claude/estilo-mosaico-8f112b` @ `3721a8f`) |
 | 5. Daemon + GNOME integration | ✅ Merged; hand-tested on GNOME 50 (idle start, video inhibit, on top with the helper, lock on exit, stop on GNOME lock, systemd user unit) | `main` (branch `claude/etapa5-demonio-a4d9ca` @ `adea5e4`) |
 | 6. Packaging (.deb/.rpm) | Waiting for all | — |
 
-Repository: `origin` = `github.com/juanfer-rg/your-screen-saver-gnome`; `main` is ahead of `origin/main` (not pushed yet).
+Repository: `origin` = `github.com/juanfer-rg/your-screen-saver-gnome`; `main` was in sync with `origin/main` before this merge; push after it.
 
 **Test photos:** all manual tests and previews use `/mnt/XFiles/CloudFiles/Mega/Wallpapers` (1,880 photos, 4.3 GB, JPG/JPEG/PNG, no subfolders), set in the dev GSettings (`source-mode=folder`, `folder-path`). It is also the large-folder stress test: unlimited folder mode, fast first photo, no memory growth. The schema default stays `''` (= the user's Pictures folder) because the package is public.
 
-Next: Stage 6 (packaging .deb/.rpm, regenerate translations, remove the `unused_dependencies` allow). Open items: confirm Photo Wall memory (Stage 3); Preview launched from prefs showed only on eDP-1, not HDMI-1 — check multi-monitor when started as a subprocess; `main` not pushed to `origin`.
+Next: Stage 6 (packaging .deb/.rpm, regenerate translations incl. the new styles, remove the `unused_dependencies` allow). Open items: confirm Photo Wall memory; Preview launched from prefs showed only on eDP-1, not HDMI-1; try the multi-select "Add photos" dialog by hand; check that prefs lists the new styles and not Reflections.
 
 ## Architecture: Rust app plus a minimal helper extension
 - **Everything in Rust** (one `yourscreensaver` binary): idle daemon, photo loading and decoding, rendering and animation, preferences.
