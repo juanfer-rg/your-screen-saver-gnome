@@ -27,8 +27,10 @@ run: schemas mo
 	$(DEV_ENV) cargo run -- prefs
 
 ## Preview the screensaver; pick a style with `make preview STYLE=ken-burns`.
+## Release build: a debug build of our crate draws slower and makes the
+## GPU look much busier than the installed package (Masonry: 54 % vs 30 %).
 preview: schemas mo
-	$(DEV_ENV) cargo run -- preview $(if $(STYLE),--style $(STYLE))
+	$(DEV_ENV) cargo run --release -- preview $(if $(STYLE),--style $(STYLE))
 
 ## Run the idle daemon in the foreground with the dev schema (Ctrl+C to stop).
 ## Only one daemon runs per session: stop the service first if it is running.
