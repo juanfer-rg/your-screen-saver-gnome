@@ -4,5 +4,5 @@
   "description": "Keeps the YourScreenSaver screensaver above every window and focused.\n\nOn Wayland a window opened by the idle daemon cannot take the focus by itself, so it would open below the active window. This helper only raises and focuses the screensaver's full-screen windows; it does nothing else.",
   "shell-version": ["46", "47", "48", "49", "50"],
   "url": "https://github.com/juanfer-rg/your-screen-saver-gnome",
-  "version-name": "0.1.0"
+  "version-name": "0.1.1"
 }
