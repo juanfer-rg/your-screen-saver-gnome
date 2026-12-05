@@ -87,7 +87,8 @@ const LOOKAHEAD: f64 = 0.3;
 const QUEUE: usize = 3;
 const FADE_IN: f64 = 0.7;
 
-const BACKGROUND: gdk::RGBA = gdk::RGBA::new(0.065, 0.065, 0.075, 1.0);
+/// Pure black, so OLED screens stay off where there are no photos.
+const BACKGROUND: gdk::RGBA = gdk::RGBA::BLACK;
 const PLACEHOLDER: gdk::RGBA = gdk::RGBA::new(0.13, 0.13, 0.15, 1.0);
 
 /// Columns for a `width` × `height` screen.

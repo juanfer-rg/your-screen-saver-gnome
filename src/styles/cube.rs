@@ -61,14 +61,15 @@ const SHIFT: f32 = 0.06;
 const TILT_PERIOD: f64 = 11.0;
 const SWAY_PERIOD: f64 = 7.0;
 
-const BACKGROUND: gdk::RGBA = gdk::RGBA::new(0.015, 0.015, 0.03, 1.0);
+/// Pure black, so OLED screens stay off where there are no photos.
+const BACKGROUND: gdk::RGBA = gdk::RGBA::BLACK;
 /// Every other frame the background is this one instead, which looks the
 /// same (it rounds to the same 8-bit colour). GTK only repaints what
 /// changed between frames, and it underestimates where a box in
 /// perspective was and is: parts of the screen kept stale or black for a
 /// frame, which blinked. A background that always changes makes GTK
 /// repaint the whole screen.
-const BACKGROUND_ALT: gdk::RGBA = gdk::RGBA::new(0.015, 0.015, 0.0301, 1.0);
+const BACKGROUND_ALT: gdk::RGBA = gdk::RGBA::new(0.0, 0.0, 0.001, 1.0);
 /// Colour of the box faces with no photos (lids, back).
 const MATERIAL: gdk::RGBA = gdk::RGBA::new(0.11, 0.11, 0.13, 1.0);
 

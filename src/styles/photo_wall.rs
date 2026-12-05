@@ -129,7 +129,8 @@ const DEBRIS_SINK: f32 = 0.35;
 const WAVE: f64 = 2.4;
 const CELL_FADE: f64 = 0.9;
 
-const BACKGROUND: gdk::RGBA = gdk::RGBA::new(0.03, 0.03, 0.035, 1.0);
+/// Pure black, so OLED screens stay off where there are no photos.
+const BACKGROUND: gdk::RGBA = gdk::RGBA::BLACK;
 const PLACEHOLDER: gdk::RGBA = gdk::RGBA::new(0.1, 0.1, 0.11, 1.0);
 
 type Key = (i32, i32);

@@ -11,8 +11,7 @@ use gtk::subclass::prelude::*;
 use gtk::{gdk, glib, graphene, gsk};
 
 use super::clock::Clock;
-use super::geometry::Rect;
-use super::scene::{Content, Glow, Scene, SceneItem};
+use super::scene::{Content, Scene, SceneItem};
 
 /// Frames a freshly delivered texture is drawn (invisibly) before the style
 /// shows it, so the GPU upload does not land on the first frame of a fade.
@@ -259,7 +258,6 @@ fn draw_item(snapshot: &gtk::Snapshot, item: &SceneItem, scale: f32) {
             snapshot.append_scaled_texture(texture, filter, &rect)
         }
         Content::Color(color) => snapshot.append_color(color, &rect),
-        Content::Glow(glow) => draw_glow(snapshot, glow, item.rect),
     }
     if item.mask.is_some() {
         snapshot.pop();
@@ -273,95 +271,9 @@ fn draw_item(snapshot: &gtk::Snapshot, item: &SceneItem, scale: f32) {
     snapshot.restore();
 }
 
-/// A [`Glow`]: the same falloff as a blurred box shadow of a point
-/// (Gaussian with σ = blur / 2 past a solid core of radius `spread`). It is
-/// drawn from a small texture made once and stretched, a single cheap
-/// texture draw: a moving shadow that large was blurred again every frame,
-/// and a radial gradient needs many colour stops (several GSK passes).
-fn draw_glow(snapshot: &gtk::Snapshot, glow: &Glow, rect: Rect) {
-    let (cx, cy) = rect.center();
-    let sigma = (glow.blur / 2.0).max(0.5);
-    let reach = glow.spread + 3.0 * sigma;
-    let bounds = graphene::Rect::new(cx - reach, cy - reach, 2.0 * reach, 2.0 * reach);
-    let texture = glow_texture(glow.color, glow.spread / reach);
-    snapshot.append_scaled_texture(&texture, gsk::ScalingFilter::Linear, &bounds);
-}
-
-/// Pixels across a glow texture.
-const GLOW_SIZE: usize = 256;
-
-thread_local! {
-    /// The last glow texture made, by colour and core fraction.
-    static GLOW_TEXTURE: RefCell<Option<([u32; 5], gdk::Texture)>> = const { RefCell::new(None) };
-}
-
-/// A `GLOW_SIZE`² texture of a glow whose solid core is `core` (0..1) of
-/// its radius, cached while the parameters do not change.
-fn glow_texture(color: gdk::RGBA, core: f32) -> gdk::Texture {
-    let key = [
-        color.red().to_bits(),
-        color.green().to_bits(),
-        color.blue().to_bits(),
-        color.alpha().to_bits(),
-        core.to_bits(),
-    ];
-    GLOW_TEXTURE.with(|cached| {
-        if let Some((k, texture)) = &*cached.borrow() {
-            if *k == key {
-                return texture.clone();
-            }
-        }
-        let texture = make_glow_texture(color, core);
-        cached.replace(Some((key, texture.clone())));
-        texture
-    })
-}
-
-/// Alpha of a glow at `r` (0 = centre, 1 = edge) with a core of `core`:
-/// 3 σ fit between the core and the edge.
-fn glow_alpha(r: f32, core: f32) -> f32 {
-    let sigma = ((1.0 - core) / 3.0).max(1e-3);
-    let d = (r - core).max(0.0) / sigma;
-    (-0.5 * d * d).exp()
-}
-
-fn make_glow_texture(color: gdk::RGBA, core: f32) -> gdk::Texture {
-    let to_byte = |v: f32| (v.clamp(0.0, 1.0) * 255.0).round() as u8;
-    let (r, g, b) = (
-        to_byte(color.red()),
-        to_byte(color.green()),
-        to_byte(color.blue()),
-    );
-    let half = GLOW_SIZE as f32 / 2.0;
-    let mut data = Vec::with_capacity(GLOW_SIZE * GLOW_SIZE * 4);
-    for y in 0..GLOW_SIZE {
-        for x in 0..GLOW_SIZE {
-            let (dx, dy) = (x as f32 + 0.5 - half, y as f32 + 0.5 - half);
-            let a = color.alpha() * glow_alpha(dx.hypot(dy) / half, core);
-            data.extend_from_slice(&[r, g, b, to_byte(a)]);
-        }
-    }
-    gdk::MemoryTexture::new(
-        GLOW_SIZE as i32,
-        GLOW_SIZE as i32,
-        gdk::MemoryFormat::R8g8b8a8,
-        &glib::Bytes::from_owned(data),
-        GLOW_SIZE * 4,
-    )
-    .upcast()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn glow_falls_off_past_its_core() {
-        assert_eq!(glow_alpha(0.0, 0.3), 1.0);
-        assert_eq!(glow_alpha(0.3, 0.3), 1.0);
-        assert!(glow_alpha(0.6, 0.3) < 0.5);
-        assert!(glow_alpha(1.0, 0.3) < 0.02);
-    }
 
     #[test]
     fn trilinear_only_when_minified_below_half() {

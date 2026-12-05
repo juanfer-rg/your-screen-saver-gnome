@@ -27,7 +27,14 @@ const FIRST_PRINTS: usize = 4;
 const DROP: f64 = 1.2;
 const LEAVE: f64 = 1.2;
 /// Print width, as a fraction of the screen height.
-const WIDTH: f32 = 0.40;
+const WIDTH: f32 = 0.34;
+/// Where print centres may land, as fractions of the screen: the whole
+/// table, prints near the edges hang over it a little.
+const AREA_X: (f32, f32) = (0.1, 0.9);
+const AREA_Y: (f32, f32) = (0.14, 0.86);
+/// Random candidates per drop; the one farthest from the prints already on
+/// the table wins, so the pile spreads over the table instead of the centre.
+const TRIES: usize = 16;
 /// Frame, as fractions of the print width.
 const BORDER: f32 = 0.055;
 const BOTTOM: f32 = 0.2;
@@ -39,7 +46,8 @@ const MAX_ROTATION: f32 = 14.0;
 const DROP_SCALE: f32 = 1.55;
 const QUEUE: usize = 2;
 
-const BACKGROUND: gdk::RGBA = gdk::RGBA::new(0.12, 0.10, 0.09, 1.0);
+/// Pure black, so OLED screens stay off where there are no photos.
+const BACKGROUND: gdk::RGBA = gdk::RGBA::BLACK;
 const PAPER: gdk::RGBA = gdk::RGBA::new(0.96, 0.95, 0.91, 1.0);
 /// A warm, faded tint over the photos.
 const TINT: gdk::RGBA = gdk::RGBA::new(0.95, 0.78, 0.52, 0.13);
@@ -119,18 +127,17 @@ impl VintagePrints {
         };
         let mut rng = rand::rng();
         let aspect = self.viewport.width / self.viewport.height.max(1.0);
-        let recent: Vec<(f32, f32)> = self
+        let on_table: Vec<(f32, f32)> = self
             .prints
             .iter()
-            .rev()
-            .take(4)
+            .filter(|p| p.leaving.is_none())
             .map(|p| (p.center.0, p.center.1 / aspect))
             .collect();
         // Spread in screen proportions, so distances are fair on both axes.
-        let center = spread_point(&mut rng, 6, &recent, |r| {
+        let center = spread_point(&mut rng, TRIES, &on_table, |r| {
             (
-                r.random_range(0.18..0.82),
-                r.random_range(0.22..0.78) / aspect,
+                r.random_range(AREA_X.0..AREA_X.1),
+                r.random_range(AREA_Y.0..AREA_Y.1) / aspect,
             )
         });
         self.prints.push_back(Print {
@@ -275,5 +282,38 @@ mod tests {
             "{}",
             sim.scene.item_count()
         );
+    }
+
+    #[test]
+    fn prints_spread_over_the_table() {
+        let vp = Viewport::default();
+        let mut sim = Sim::new(ID, vp, 1.0);
+        sim.run(60.0, 1.0 / 20.0);
+        // The frame is the first item of each print's layer; its centre is
+        // the print's centre (the transform turns around it).
+        let centers: Vec<(f32, f32)> = sim
+            .scene
+            .layers
+            .iter()
+            .filter_map(|layer| layer.items.first())
+            .map(|frame| frame.rect.center())
+            .collect();
+        assert!(centers.len() >= 8, "{}", centers.len());
+        let span = |f: fn(&(f32, f32)) -> f32| {
+            let values = centers.iter().map(f);
+            let min = values.clone().fold(f32::INFINITY, f32::min);
+            let max = values.fold(f32::NEG_INFINITY, f32::max);
+            max - min
+        };
+        assert!(span(|c| c.0) > 0.6 * vp.width, "{centers:?}");
+        assert!(span(|c| c.1) > 0.5 * vp.height, "{centers:?}");
+        // Not bunched in the middle: on average far from the centre.
+        let (cx, cy) = vp.rect().center();
+        let mean = centers
+            .iter()
+            .map(|c| ((c.0 - cx) / vp.width).hypot((c.1 - cy) / vp.height))
+            .sum::<f32>()
+            / centers.len() as f32;
+        assert!(mean > 0.2, "{mean}");
     }
 }

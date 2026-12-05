@@ -61,7 +61,8 @@ const OUTSIDE: f64 = 3.0;
 /// Safety cap.
 const MAX_CARDS: usize = CARDS * 2;
 
-const BACKGROUND: gdk::RGBA = gdk::RGBA::new(0.04, 0.05, 0.07, 1.0);
+/// Pure black, so OLED screens stay off where there are no photos.
+const BACKGROUND: gdk::RGBA = gdk::RGBA::BLACK;
 
 /// Where the current carries the cards.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

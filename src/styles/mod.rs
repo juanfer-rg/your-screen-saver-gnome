@@ -49,7 +49,7 @@ use gtk::prelude::*;
 
 pub use crate::saver::easing::Easing;
 pub use crate::saver::geometry::{Fit, Rect};
-pub use crate::saver::scene::{FadeMask, Glow, Scene, SceneItem, Shadow, Viewport};
+pub use crate::saver::scene::{FadeMask, Scene, SceneItem, Shadow, Viewport};
 
 mod classic;
 mod common;
@@ -499,6 +499,25 @@ mod tests {
         assert_eq!(resolve("nope"), CLASSIC);
         assert_eq!(create("nope", &ctx()).id(), CLASSIC);
         assert_eq!(create("", &ctx()).id(), CLASSIC);
+    }
+
+    #[test]
+    fn every_style_paints_a_black_background() {
+        // OLED screens: whatever no photo covers must stay off.
+        let to_byte = |v: f32| (v * 255.0).round() as u8;
+        for id in ids() {
+            let mut sim = common::sim::Sim::new(id, Viewport::new(1920.0, 1080.0, 1.0), 1.0);
+            for _ in 0..240 {
+                sim.frame();
+                sim.now += 1.0 / 60.0;
+                let bg = sim.scene.background;
+                assert_eq!(
+                    [to_byte(bg.red()), to_byte(bg.green()), to_byte(bg.blue())],
+                    [0, 0, 0],
+                    "{id}"
+                );
+            }
+        }
     }
 
     #[test]
