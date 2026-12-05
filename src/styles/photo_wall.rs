@@ -133,7 +133,8 @@ const CELL_FADE: f64 = 0.9;
 
 /// Pure black, so OLED screens stay off where there are no photos.
 const BACKGROUND: gdk::RGBA = gdk::RGBA::BLACK;
-const PLACEHOLDER: gdk::RGBA = gdk::RGBA::new(0.1, 0.1, 0.11, 1.0);
+/// Black like the background: an empty cell shows nothing (OLED screens).
+const PLACEHOLDER: gdk::RGBA = gdk::RGBA::BLACK;
 
 type Key = (i32, i32);
 

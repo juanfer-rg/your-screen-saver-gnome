@@ -55,7 +55,8 @@ const PHOTO_SCALE: f32 = 0.5;
 const OLDEST: usize = 4;
 
 const BACKGROUND: gdk::RGBA = gdk::RGBA::new(0.0, 0.0, 0.0, 1.0);
-const PLACEHOLDER: gdk::RGBA = gdk::RGBA::new(0.08, 0.08, 0.09, 1.0);
+/// Black like the background: an empty cell shows nothing (OLED screens).
+const PLACEHOLDER: gdk::RGBA = gdk::RGBA::BLACK;
 
 /// A tile of the mosaic, in grid units.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

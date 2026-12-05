@@ -89,7 +89,8 @@ const FADE_IN: f64 = 0.7;
 
 /// Pure black, so OLED screens stay off where there are no photos.
 const BACKGROUND: gdk::RGBA = gdk::RGBA::BLACK;
-const PLACEHOLDER: gdk::RGBA = gdk::RGBA::new(0.13, 0.13, 0.15, 1.0);
+/// Black like the background: an empty cell shows nothing (OLED screens).
+const PLACEHOLDER: gdk::RGBA = gdk::RGBA::BLACK;
 
 /// Columns for a `width` × `height` screen.
 fn column_count(width: f32, height: f32) -> usize {
