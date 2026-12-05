@@ -60,9 +60,11 @@ mem-check: schemas
 ## Rendering cost per style: GPU busy % (AMD sysfs), CPU % of the main
 ## (rendering) thread and of the decoding threads, and fps. Full screen, each
 ## style closes by itself; pick styles with `make perf-check STYLE="tunnel cube"`.
+## Each style runs PERF_SECONDS (default 90: ~17 min for all of them).
+PERF_SECONDS ?= 90
 perf-check: schemas
 	cargo build --release
-	$(DEV_ENV) scripts/perf-check.sh $(STYLE)
+	$(DEV_ENV) SECONDS_PER_STYLE=$(PERF_SECONDS) scripts/perf-check.sh $(STYLE)
 
 ## Optional: ESLint over the helper extension (helper-extension/eslint.config.js).
 ## Uses $(ESLINT) if set, otherwise `npx eslint@9` (downloads it once).

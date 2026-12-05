@@ -6,7 +6,7 @@
 # Needs a release build and GSETTINGS_SCHEMA_DIR (see `make perf-check`).
 set -u
 BIN=${BIN:-./target/release/your-screen-saver}
-SECONDS_PER_STYLE=${SECONDS_PER_STYLE:-25}
+SECONDS_PER_STYLE=${SECONDS_PER_STYLE:-90}
 WARMUP=${WARMUP:-6}
 STYLES=${*:-classic ken_burns floating tunnel cube masonry photo_wall shifting_tiles vintage_prints sliding_panels windows_photos}
 GPU=$(ls /sys/class/drm/card*/device/gpu_busy_percent 2>/dev/null | head -1)
