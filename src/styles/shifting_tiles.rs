@@ -57,6 +57,13 @@ const OLDEST: usize = 4;
 const BACKGROUND: gdk::RGBA = gdk::RGBA::new(0.0, 0.0, 0.0, 1.0);
 /// Black like the background: an empty cell shows nothing (OLED screens).
 const PLACEHOLDER: gdk::RGBA = gdk::RGBA::BLACK;
+/// Every other frame while a tile flips the background is this one, which
+/// looks the same but makes GTK repaint the whole frame. When it repaints
+/// only some areas, GSK cuts what is in perspective with black bands
+/// (repainting just the cells of the flipping tiles is not enough).
+const BACKGROUND_ALT: gdk::RGBA = gdk::RGBA::new(0.0, 0.0, 0.001, 1.0);
+/// Whole frames still painted after the last flip ends.
+const REPAINT_FRAMES: u8 = 3;
 
 /// A tile of the mosaic, in grid units.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -366,6 +373,10 @@ pub struct ShiftingTiles {
     /// Photos are being gathered for a wave with a huge tile: they are
     /// loaded at full screen size.
     loading_large: bool,
+    /// Frames left to paint whole, and which background is next (see
+    /// [`BACKGROUND_ALT`]).
+    repaint: u8,
+    odd_frame: bool,
 }
 
 pub fn new(ctx: &StyleContext) -> Result<Box<dyn Style>> {
@@ -424,6 +435,17 @@ fn no_area(rect: Rect) -> bool {
     rect.width < 0.5 || rect.height < 0.5
 }
 
+/// The rectangle `t` of the way from `a` to `b`.
+fn between(a: Rect, b: Rect, t: f32) -> Rect {
+    let mix = |a: f32, b: f32| a + (b - a) * t;
+    Rect::new(
+        mix(a.x, b.x),
+        mix(a.y, b.y),
+        mix(a.width, b.width),
+        mix(a.height, b.height),
+    )
+}
+
 /// `rect` scaled by `k` around its centre.
 fn scaled(rect: Rect, k: f32) -> Rect {
     let (cx, cy) = rect.center();
@@ -455,6 +477,8 @@ impl ShiftingTiles {
             next_wave: FIRST_WAVE / ctx.speed * (1.0 + 0.5 * ctx.phase),
             next_blocks: Vec::new(),
             loading_large: false,
+            repaint: 0,
+            odd_frame: false,
         }
         .planned()
     }
@@ -697,15 +721,20 @@ impl ShiftingTiles {
         }
     }
 
-    /// The grid cells of `block`, gaps included.
+    /// The grid cells of `block`, gaps included. Its edges are on whole
+    /// device pixels: two photos meeting inside a pixel let the black
+    /// background through as a thin line.
     fn cell_rect(&self, block: Block) -> Rect {
         let vp = self.viewport;
-        let (uw, uh) = (vp.width / self.cols as f32, vp.height / UNIT_ROWS as f32);
+        let scale = vp.scale.max(0.1) as f32;
+        let x = |col: usize| (col as f32 * vp.width / self.cols as f32 * scale).round() / scale;
+        let y = |row: usize| (row as f32 * vp.height / UNIT_ROWS as f32 * scale).round() / scale;
+        let (left, top) = (x(block.col), y(block.row));
         Rect::new(
-            block.col as f32 * uw,
-            block.row as f32 * uh,
-            block.w as f32 * uw,
-            block.h as f32 * uh,
+            left,
+            top,
+            x(block.col + block.w) - left,
+            y(block.row + block.h) - top,
         )
     }
 
@@ -797,7 +826,7 @@ impl ShiftingTiles {
         for tile in &self.tiles {
             let rect = self.tile_rect(tile.block);
             if let Some(tr) = &tile.transition {
-                Self::draw_transition(layer, tr, rect, now);
+                Self::draw_transition(layer, tr, rect, self.cell_rect(tile.block), now);
                 continue;
             }
             if let Some(photo) = &tile.photo {
@@ -821,20 +850,25 @@ impl ShiftingTiles {
         }
     }
 
-    fn draw_transition(layer: &mut Layer, tr: &Transition, rect: Rect, now: f64) {
+    /// Draws a tile changing in its box `rect`; `cell` is the same with the
+    /// gaps around it. The old picture starts filling the cell, as it was
+    /// before the tile's turn, so the gaps do not cut it all of a sudden.
+    fn draw_transition(layer: &mut Layer, tr: &Transition, rect: Rect, cell: Rect, now: f64) {
         let new = [Piece {
             photo: tr.new.clone(),
             rect,
         }];
-        let still = |pieces| Self::picture(pieces, rect, rect, (0.0, 0.0));
         let p = progress(now, tr.start, tr.duration);
+        // The box of the old picture closes to the tile's as it goes away.
+        let old_box = between(cell, rect, Easing::InOutCubic.apply(p) as f32);
+        let still = |pieces| Self::picture(pieces, old_box, old_box, (0.0, 0.0));
         match tr.kind {
             Kind::Flip { horizontal, dir } => {
                 let angle = 180.0 * Easing::InOutSine.apply(p) as f32 * dir;
-                let (shown, angle): (&[Piece], f32) = if angle.abs() <= 90.0 {
-                    (&tr.old, angle)
+                let (shown, face, angle): (&[Piece], Rect, f32) = if angle.abs() <= 90.0 {
+                    (&tr.old, cell, angle)
                 } else {
-                    (&new, angle - 180.0 * dir)
+                    (&new, rect, angle - 180.0 * dir)
                 };
                 let axis = if horizontal {
                     graphene::Vec3::y_axis()
@@ -851,18 +885,18 @@ impl ShiftingTiles {
                 let transform = transform_around(cx, cy, |t| {
                     t.perspective(depth).rotate_3d(angle, &axis).scale(k, k)
                 });
-                for item in still(shown) {
-                    layer.push(item.transform(transform.clone()));
+                // Darker while edge-on, as if lit from the front: see-through
+                // over the black background, with no second item to draw.
+                let light = 1.0 - 0.5 * angle.to_radians().sin().abs();
+                for item in Self::picture(shown, face, face, (0.0, 0.0)) {
+                    layer.push(item.opacity(light).transform(transform.clone()));
                 }
-                // Darker while edge-on, as if lit from the front.
-                let shade = 0.5 * angle.to_radians().sin().abs();
-                layer.push(Self::shade(rect, shade).transform(transform));
             }
             Kind::Slide { side } => {
                 let e = Easing::InOutCubic.apply(p) as f32;
                 let (w, h) = (rect.width, rect.height);
                 let old = (-side.0 * e * w, -side.1 * e * h);
-                for item in Self::picture(&tr.old, rect, rect, old) {
+                for item in Self::picture(&tr.old, old_box, old_box, old) {
                     layer.push(item);
                 }
                 let offset = (side.0 * (1.0 - e) * w, side.1 * (1.0 - e) * h);
@@ -883,11 +917,12 @@ impl ShiftingTiles {
                     layer.push(item);
                 }
                 if !open {
-                    layer.push(Self::shade(rect, 0.45 * e));
+                    layer.push(Self::shade(old_box, 0.45 * e));
                 }
                 for first in [true, false] {
-                    let (region, offset) = Self::half(rect, horizontal, first, shift);
-                    for item in Self::picture(over, rect, region, offset) {
+                    let tile = if open { old_box } else { rect };
+                    let (region, offset) = Self::half(tile, horizontal, first, shift);
+                    for item in Self::picture(over, tile, region, offset) {
                         layer.push(item);
                     }
                 }
@@ -897,7 +932,7 @@ impl ShiftingTiles {
                 for item in still(&tr.old) {
                     layer.push(item);
                 }
-                layer.push(Self::shade(rect, 0.4 * e));
+                layer.push(Self::shade(old_box, 0.4 * e));
                 // A round window that opens into the whole tile.
                 let window = scaled(rect, e);
                 let radius = window.width.min(window.height) / 2.0 * (1.0 - e).powf(0.7);
@@ -948,7 +983,22 @@ impl Style for ShiftingTiles {
     fn advance(&mut self, now: f64, scene: &mut Scene) -> Result<()> {
         self.update(now);
         scene.clear();
-        scene.background = BACKGROUND;
+        let flipping = self.tiles.iter().any(|t| {
+            t.transition
+                .as_ref()
+                .is_some_and(|tr| matches!(tr.kind, Kind::Flip { .. }))
+        });
+        self.repaint = if flipping {
+            REPAINT_FRAMES
+        } else {
+            self.repaint.saturating_sub(1)
+        };
+        self.odd_frame = self.repaint > 0 && !self.odd_frame;
+        scene.background = if self.odd_frame {
+            BACKGROUND_ALT
+        } else {
+            BACKGROUND
+        };
         self.draw(now, scene);
         Ok(())
     }
@@ -1105,5 +1155,51 @@ mod tests {
         assert!(waves >= 7, "{waves} waves");
         assert!(layouts.windows(2).filter(|w| w[0] != w[1]).count() >= waves - 2);
         assert!(scene.item_count() >= style.tiles.len());
+    }
+
+    #[test]
+    fn whole_frames_are_painted_while_a_tile_flips() {
+        let mut sim = Sim::new(ID, Viewport::new(1536.0, 864.0, 1.25), 1.0);
+        let turned = |i: &SceneItem| i.transform.is_some();
+        let (mut last, mut flips) = (BACKGROUND, 0);
+        for _ in 0..60 * 120 {
+            sim.run(1.0 / 60.0, 1.0 / 60.0);
+            let bg = sim.scene.background;
+            if sim.scene.layers.iter().flat_map(|l| &l.items).any(turned) {
+                flips += 1;
+                assert_ne!(bg, last);
+            }
+            last = bg;
+        }
+        assert!(flips > 0);
+        // The same black on screen.
+        assert!(BACKGROUND_ALT.blue() * 255.0 < 0.5);
+    }
+
+    #[test]
+    fn cells_meet_on_whole_device_pixels() {
+        for scale in [1.0, 1.25, 1.5, 2.0] {
+            let vp = Viewport::new(1536.0, 864.0, scale);
+            let style = ShiftingTiles::new(&StyleContext::new(vp, 1.0));
+            let cell = |col, row| {
+                style.cell_rect(Block {
+                    col,
+                    row,
+                    w: 1,
+                    h: 1,
+                })
+            };
+            for col in 0..style.cols {
+                let c = cell(col, 1);
+                for edge in [c.x, c.right(), c.y, c.bottom()] {
+                    let px = edge * scale as f32;
+                    assert!((px - px.round()).abs() < 0.01, "{px} at {scale}");
+                }
+                if col > 0 {
+                    assert!((cell(col - 1, 1).right() - c.x).abs() < 0.001);
+                }
+            }
+            assert!((cell(style.cols - 1, 0).right() - vp.width).abs() < 0.001);
+        }
     }
 }

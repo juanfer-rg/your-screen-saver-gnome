@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+- Shifting Tiles: photos turning in 3D were cut by black bands and seemed
+  to stutter. GSK draws perspective wrongly when only part of the window is
+  repainted, so whole frames are painted while a tile flips.
+- Shifting Tiles: thin black lines no longer appear across a large photo
+  when a wave reaches it.
+
 ## 0.1.1 (2026-12-05)
 
 ### Fixed
