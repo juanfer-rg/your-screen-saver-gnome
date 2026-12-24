@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.2 (2026-12-24)
 
 ### Fixed
 - Shifting Tiles: photos turning in 3D were cut by black bands and seemed
